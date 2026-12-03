@@ -10,8 +10,8 @@ cleanup () {
 	if [ $? -ne 0 ]; then
 		echo "## Something failed"
 		echo
-		echo "## ssh server log"
-		sudo journalctl -b -u ssh.service --lines 100
+		echo "## xinetd log"
+		sudo journalctl -b -u xinetd.service --lines 100
 	fi
 }
 
@@ -23,7 +23,7 @@ service ssh
 	id		= sshd
 	disable		= no
 	type		= UNLISTED
-	port		= 22
+	port		= 2222
 	socket_type	= stream
 	wait		= no
 	user		= root
@@ -42,6 +42,15 @@ RuntimeDirectory=sshd
 EOF
 
 sudo systemctl daemon-reload
-sudo systemctl disable --now ssh.service
-sudo systemctl reload xinetd.service
-ssh -oStrictHostKeyChecking=accept-new "$(id -un)@localhost" date
+sudo systemctl restart xinetd.service
+i=0
+while ! nc -z localhost 2222; do
+	[ "$i" -lt 100 ] || break
+	i=$((i + 1))
+	sleep 0.1
+done
+if [ "$i" -ge 100 ]; then
+	echo "xinetd did not open port 2222" >&2
+	exit 1
+fi
+ssh -oStrictHostKeyChecking=accept-new -p 2222 "$(id -un)@localhost" date

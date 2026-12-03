@@ -1,19 +1,486 @@
-openssh (1:10.0p1-7+deb13u4) trixie; urgency=medium
+openssh (1:10.6p2-1~bpo13+1) trixie-backports; urgency=medium
 
-  * Don't reuse c->isatty for signalling that the remote channel has a tty
-    attached (closes: #1135798).
+  * Rebuild for trixie-backports.
 
- -- Colin Watson <cjwatson@debian.org>  Wed, 06 May 2026 13:33:32 +0100
+ -- Colin Watson <cjwatson@debian.org>  Thu, 03 Dec 2026 09:48:11 +0000
 
-openssh (1:10.0p1-7+deb13u3) trixie; urgency=medium
+openssh (1:10.6p2-1) unstable; urgency=medium
 
-  * Backport minor security fixes from 10.3p1:
-    - ssh(1): the -J and equivalent -oProxyJump="..." options now validate
-      user and host names for ProxyJump/-J options passed via the
-      command-line (no such validation is performed for this option in
-      configuration files). This prevents shell injection in situations
-      where these were directly exposed to adversarial input, which would
-      have been a terrible idea to begin with.
+  * New upstream release:
+    - sshd(8), ssh(1): enable the post-quantum hybrid signature scheme
+      ssh-mldsa44-ed25519 as an allowed CA signature algorithm.
+    - ssh(1), sshd(8): fix <1 second CPU spin if ChannelTimeout was in use.
+    - ssh(1), sshd(8): fix detection of Azerbaijani locales.
+    - ssh(1), ssh-add(1), ssh-keygen(1): fix some strange behaviour if
+      SIGINT/SIGQUIT was received while reading a passphrase.
+    - sshd(8): allow restart_syscall(2) in seccomp sandbox.
+
+ -- Colin Watson <cjwatson@debian.org>  Thu, 05 Nov 2026 14:00:33 +0000
+
+openssh (1:10.6p1-1) unstable; urgency=medium
+
+  * /etc/init.d/ssh (force-)reload: Ensure that /run/sshd exists (thanks,
+    Mark Robillard Jr; closes: #1148188).
+  * New upstream release:
+    - scp(1): begin deprecating the -R flag, which is used to perform a
+      remote-to-remote copy by executing scp on a remote host. This option
+      is a fragile optimisation that is difficult to use because it requires
+      credentials on the remote host. It also creates security risks if the
+      shell quoting rules on the remote system where the copy is performed
+      differ from the client's expectations.
+
+      From OpenSSH 10.6, this option will continue to work but will cause a
+      deprecation warning to be emitted to standard error. In a future
+      release, the option will be ignored and will leave in place the
+      default remote-to-remote copy behaviour (copy via the host running
+      scp).
+    - SECURITY: sftp(1): more strictly validate paths returned from the
+      server to avoid some cases where a server could return paths that
+      could manipulate a recursive copy operation into writing outside its
+      target directory.
+    - SECURITY: sshd(8): when GSSAPIAuthentication is in use, only store
+      GSSAPI credentials when authentication has succeeded. Avoids a
+      situation where credentials from a failed GSSAPIAuthentication attempt
+      may persist and be made inappropriately available if another
+      authentication subsequently succeeds.
+    - SECURITY: sshd(8): reset GSSAPIAuthentication before authentication,
+      avoiding state from one authentication attempt being confused with
+      that of a later attempt.
+    - SECURITY: sshd(8), ssh(1): disable LZ77 dictionary coder to mitigate
+      side-channel leaks. A chosen-plaintext attack method exists which
+      makes use of dictionary-based compression to recover secrets from one
+      channel by interacting with the SSH session's shared compression
+      dictionary through another channel.
+
+      Attacker-controlled input can recognizably reflect into the total
+      length of transmitted ciphertexts by virtue of LZ77 replacing repeated
+      strings with back-references into the SSH session's encoder search
+      buffer, which is shared across all channels. For this reason, the
+      documentation already recommended against enabling compression for
+      connections that share trusted and untrusted traffic.
+
+      This change will reduce the effectiveness of the Compression option.
+      Users are encouraged to use application-level compression over the SSH
+      protocol where possible, as this will typically be more effective and
+      will be completely immune to this type of attack.
+    - SECURITY: ssh(1): disallow '$' and '\' characters in usernames entered
+      on the command-line to avoid usernames from untrusted sources yielding
+      injection in shell context via ProxyCommand, Match exec, etc.
+      Usernames specified via the configuration files are not subject to
+      this control.
+
+      We continue to recommend against directly exposing ssh(1) and other
+      tools' command-lines to untrusted input. Mitigations such as this
+      cannot be absolute given the variety of shells and user configurations
+      in use.
+    - SECURITY: ssh-keygen(1): correct handling of Daylight Saving Time when
+      converting dates. Previous handling could cause errors of up to +/- 1
+      hour (unless you are in the Antarctica/Troll timezone, where the error
+      could be +/- 2 hours). These errors could result in creation of
+      certificates with incorrect expiry times.
+    - SECURITY: sshd(8), ssh(1): ensure that compressed payloads don't
+      inflate past the maximum supported packet length.
+    - SECURITY: sshd(8): fully honor the authorized_keys "restrict" keyword,
+      which was not being properly applied to tunnel forwarding
+      (PermitTunnel, disabled by default).
+    - SECURITY: sshd(8): correctly handle some options that accept "none".
+      Some options, including AuthorizedPrincipalsFile, were documented as
+      accepting "none" as a way to disable them; however, when overridden by
+      an sshd_config(5) Match keyword, this argument was being incorrectly
+      interpreted as a literal file.
+    - All: enable hybrid post-quantum ssh-mldsa44-ed25519 signature
+      algorithm. Note that this no longer uses the "@openssh.com" vendor
+      extension suffix that the previous experimental implementation used.
+      Keys generated with the previous experimental support must be
+      regenerated and/or removed.
+    - sshd(8): Add the WarnWeakCrypto option to sshd_config(5). This option
+      was previously available for the client only. This option is enabled
+      by default and will log when the client uses a key agreement scheme
+      that is not post-quantum safe.
+    - ssh-keygen(1), ssh-add(1): preserve user-verification (PIN or
+      biometric) requirement for resident keys loaded from a FIDO token, by
+      checking the credential's credProtect policy.
+    - ssh(1): include local and remote version strings in the ~I connection
+      information display.
+    - ssh-add(1): add a -P flag to skip PIN entry for FIDO and PKCS#11
+      tokens that do not require it.
+    - sftp(1): add '-p' flag for mkdir/lmkdir to create directories as
+      required. This flag has similar ergonomics to mkdir(1), and
+      previously-existing directories do not cause an error.
+    - ssh-keygen(1): add a "hexdump" key export mode that dumps the SSH
+      wire-formatted key blob in hex format. Useful when writing
+      documentation, tests, etc. E.g. `ssh-keygen -em hexdump -f /key`.
+    - ssh(1), sshd(8): ChannelTimeout now accepts timeouts with fractional
+      seconds.
+    - sshd(8): allow specification of the location of $SSH_AUTH_SOCK used
+      for agent forwarding using a new AgentSocketPath option. This supports
+      both using a user-specific path, such as the default of a subdirectory
+      of $HOME ("user:.ssh/agent"), and the previous approach of allowing
+      agent forwarding sockets to be located in a shared directory (e.g.
+      "shared:/tmp"). Sockets created in shared directories will be created
+      inside a subdirectory with a randomised name.
+    - ssh-agent(1): allow specification of agent socket directories using a
+      -A flag. It accepts "user:" and "shared:" directory styles similar to
+      the sshd AgentSocketPath option.
+    - sshd(8): account for public key authentication "key ok" tests
+      separately to auth attempts. Add a `PubkeyAuthOptions max-pk-ok:nnnn`
+      option to allow a number of PK_OK tests (asking whether the server
+      might accept a given public key) that do not count against
+      MaxAuthTries, defaulting to 6 attempts. After these attempts are
+      exhausted, further attempts count as failed authentications against
+      MaxAuthTries. Practically, this allows more keys on disk or held in
+      ssh-agent to be checked for use before the server disconnects.
+    - ssh(1), sshd(8): extend the existing TCPKeepAlive option to also
+      support setting keepalives on sockets created for forwarding
+      connections. Previously this option controlled keepalives on the
+      connection socket only. TCPKeepAlive "yes" or "transport" enables
+      keepalives on the connection socket. "TCPKeepAlive all" additionally
+      enables them for forwarding sockets.
+    - sshd(8), ssh(1): fix configuration matching on more Turkic languages
+      which have disjoint dotted and dotless i/I characters, specifically
+      Azerbaijani and Crimean Tatar.
+    - ssh(1), sshd(8): don't attempt to set TCP_NODELAY on non-IP/IPv6
+      sockets. Eliminates some noise in debug logs.
+    - ssh(1): fix case for ssh -G option output.
+    - ssh(1), sshd(8): Fix ChannelTimeout specificity; previously a more
+      specific channel type (e.g. "session:shell") could clobber a
+      user-specified ChannelTimeout if it was less specific (e.g.
+      "session").  Also, in some cases, the debug messages were printing 0
+      instead of the effective timeout.
+    - sftp(1): avoid NULL dereference crash in some circumstances when a
+      server fails a stat/lstat operation.
+    - sshd(8): close a race condition where a SIGTERM/SIGQUIT would be
+      ignored if it was received by the server while it was processing a
+      SIGHUP restart request.
+    - sshd(8), ssh(1): check key and CA signature types during key parsing
+      against allowlists (PubkeyAcceptedAlgorithms, etc) as early as
+      possible. This reduces the attack surface presented by disabled
+      algorithms.
+    - All: switch the fallback implementation of the ed25519 signature
+      algorithm used when libcrypto is disabled from SUPERCOP ed25519 to
+      libsodium. The libsodium implementation includes a number of
+      strictness checks over the original reference implementation we have
+      used to this point and a more ergonomic API.
+    - ssh-add(1), ssh(1), ssh-keygen(1): fix spin on password entry when the
+      program attempting to read a password was started in a background
+      process group, with no TTY and with certain signals ignored.
+    - scp(1): disallow nul byte in received scp -O filename. This was not
+      reachable in normal operation.
+    - ssh-keygen(1), ssh(1), sshd(8): implement a maximum number of KDF
+      rounds that will be accepted when writing an OpenSSH-format private
+      key or when loading one. This limit is set quite high (1M), but
+      ensures that a service that is passed a bad key with a ridiculously
+      high number of rounds will eventually complete parsing it.
+    - ssh-keygen(1): bump the default number of KDF rounds from 24 to 32
+      (this is a linear increase, not like bcrypt(3) which is exponential).
+    - ssh(1): make StreamLocalBindMask properly respect Host/Match blocks
+      and make it first-match-wins as documented.
+    - sshd(8): make StreamLocalBindMask properly first-match-wins.
+    - sshd(8): don't link sshd against libselinux when SELinux support is
+      enabled (note: this library is still linked for the sshd-auth and
+      sshd-session helper binaries).
+    - sshd(8): restrict mremap(2) flags accepted by the seccomp sandbox.
+      Only MREMAP_MAYMOVE is now accepted as other flags may have some
+      utility in attack chains.
+    - sshd(8): allow PAMServiceName in Match (regressed in 10.4). During the
+      refactor of server option parsing, the ability to set PAMServiceName
+      in Match blocks was accidentally disabled.
+  * Generate MLDSA44-ED25519 host key by default (closes: #1142934).
+  * Remove Lintian overrides that now only apply to openssh-gssapi.
+  * Remove copyright entry that now only applies to openssh-gssapi.
+  * Skip purging if openssh-{client,server}-gssapi is installed (closes:
+    #1148080).
+
+ -- Colin Watson <cjwatson@debian.org>  Tue, 06 Oct 2026 18:00:40 +0100
+
+openssh (1:10.5p1-1) unstable; urgency=medium
+
+  * password-auth-no-pam: Run test daemon via systemd.
+  * New upstream release (closes: #1144192):
+    - CVE-2026-73281: ssh-agent(1): fix an interaction between agent locking
+      and the session-bind@openssh.com extension that is used to identify
+      forwarded agents. These binding requests were refused when the agent
+      was locked, with the result that operations that were intended to be
+      limited to local use only could be performed remotely, including the
+      ability to add PKCS#11 tokens and make use of keys that had
+      destination restrictions applied.
+    - CVE-2026-73282: ssh(1): avoid potential realloc use-after-free in the
+      client if a remote forwarding is added via the local session
+      multiplexing socket while a remote forwarding open request is pending
+      with the server.
+    - CVE-2026-73283: sshd(8): make the authorized_keys "restrict" keyword
+      apply correctly to tunnel forwarding too (which is administratively
+      disabled by default).
+    - ssh-keygen(1): add ability to set or clear the touch-required and
+      verify-required flags on FIDO private keys when resetting a private
+      key's passphrase.
+    - ssh(1): tweak ordering of certificates tried during pubkey
+      authentication to prefer FIDO keys that do not require user presence
+      (touch) first, and FIDO keys that require user verification via PIN or
+      biometrics last. This effectively tries low-friction authenticators
+      before higher friction ones.
+    - ssh(1): add a "ssh -Z user@host" mode that prints the keys that will
+      be tried for public key authentication in the order that they will be
+      used.
+    - sshd(8) use setproctitle(3) to identify sshd-session when it's acting
+      as a post-authentication monitor.
+    - ssh-keyscan(1): make reading the server banner a non-blocking
+      operation to prevent a stuck server from blocking a many-host keyscan
+      from proceeding.
+    - sshd(8): use sshpkt_fatal() instead of plain fatal() for errors in the
+      packet code as this provides context of the failing peer (address,
+      port, user, etc).
+    - sshd(8): when signing hostkey proofs for a client UpdateHostKeys
+      request, allow each hostkey to perform at most one signature
+      operation.
+    - ssh-keygen(1): pass back errors from ed25519 key generation, which
+      theoretically can fail.
+    - sshd(8): move check of public key type against allowed algorithms to
+      before parsing of the key sent by the peer. This removes at least some
+      key parsing and verification paths from the pre-auth attack surface.
+    - ssh-keygen(1): fix double frees (impossible to reach outside of a test
+      harness), and also use freezero where possible.
+    - sshd(8): fix ChannelTimeout and RekeyLimit not being applied in
+      sshd_config Match blocks.
+    - sshd(8): in sshd config dump mode, write all directives in mixed case
+      for consistency.
+    - sshd(8): re-allow PAMServiceName inside a Match block, which was
+      incorrectly disabled during a refactoring in openssh-10.4.
+
+ -- Colin Watson <cjwatson@debian.org>  Mon, 31 Aug 2026 20:53:27 +0100
+
+openssh (1:10.4p1-5) unstable; urgency=medium
+
+  * Drop GSS-API authentication and key exchange support, to reduce
+    pre-authentication attack surface.  Users who need these features should
+    install openssh-client-gssapi or openssh-server-gssapi instead.
+
+ -- Colin Watson <cjwatson@debian.org>  Sun, 23 Aug 2026 17:39:55 +0100
+
+openssh (1:10.4p1-4) unstable; urgency=medium
+
+  * Add missing test dependencies.
+
+ -- Colin Watson <cjwatson@debian.org>  Fri, 31 Jul 2026 17:11:39 +0100
+
+openssh (1:10.4p1-3) unstable; urgency=medium
+
+  * Remove most openssh-* dependencies from openssh-tests.
+  * Add Slovak debconf translation (thanks, Damian Daniel; closes:
+    #1142938).
+  * Remove references to rsh/rcp/rlogin/rshd from package descriptions.
+
+ -- Colin Watson <cjwatson@debian.org>  Tue, 28 Jul 2026 16:29:14 +0100
+
+openssh (1:10.4p1-2) unstable; urgency=medium
+
+  [ Alexander Fisher ]
+  * Build-Depends: add libcrypt-dev so crypt() is detected at build time,
+    fixing password authentication with UsePAM=no (closes: #1142354).
+  * debian/tests: add password-auth-no-pam regression test.
+
+ -- Colin Watson <cjwatson@debian.org>  Sun, 19 Jul 2026 12:46:25 +0100
+
+openssh (1:10.4p1-1) unstable; urgency=medium
+
+  [ Sven Joachim ]
+  * Make doc symlinks relative on upgrade from 1:10.3p1-5 (closes:
+    #1141420).
+
+  [ Colin Watson ]
+  * New upstream release:
+    - CVE-2026-59995: sftp(1): when downloading files on the command-line
+      using "sftp host:/path .", a malicious server could cause the file to
+      be downloaded to an unexpected location. This issue was identified by
+      the Swival Security Scanner.
+    - CVE-2026-59996: scp(1): when copying files between two remote
+      destinations, do not allow a malicious server to write files to the
+      parent directory of the intended target directory. This issue was
+      identified by the Swival Security Scanner.
+    - CVE-2026-59997: sshd(8): when using the "internal-sftp" SFTP server
+      implementation (this is not the default), long command lines were
+      previously truncated silently after the 9th argument. If a
+      security-relevant option was in the 10th or later position, it would
+      be discarded. Reported by Steve Caffrey.
+    - CVE-2026-59998: sshd(8): add a documentation note to mention that the
+      GSSAPIStrictAcceptorCheck option is ineffective when the server is
+      joined to a Windows Active Directory. Reported by Yarin Aharoni of
+      Safebreach.
+    - CVE-2026-59999: sshd(8): DisableForwarding=yes didn't override
+      PermitTunnel=yes as it was documented to do. Note that PermitTunnel is
+      not enabled by default. Reported independently by Huzaifa Sidhpurwala
+      of Redhat and Marko Jevtic.
+    - CVE-2026-60000: sshd(8): avoid a potential pre-authentication denial
+      of service when GSSAPIAuthentication was enabled (this feature is off
+      by default). This was not mitigated by MaxAuthTries, but would be
+      penalised by PerSourcePenalties. This was reported by Manfred Kaiser
+      of the milCERT AT (Austrian Ministry of Defence).
+    - CVE-2026-60001: sshd(8): fix a number of cases where the minimum
+      authentication delay was not being enforced. Reported by the Orange
+      Cyberdefense Vulnerability Team.
+    - CVE-2026-60002: ssh(1): fix a possible client-side use-after-free if
+      the server changes its host key during a key reexchange. This was
+      reported by Zhenpeng (Leo) Lin of Depthfirst.
+    - All: add experimental support for a composite post-quantum signature
+      scheme that combines ML-DSA 44 and Ed25519 as specified in
+      draft-miller-sshm-mldsa44-ed25519-composite-sigs. This scheme is not
+      enabled by default. To use it, you'll need to add it to
+      HostKeyAlgorithms, PubkeyAcceptedAlgorithms, etc. Keys may be
+      generated using "ssh-keygen -t mldsa44-ed25519".
+    - ssh(1), sshd(8): replace the wildcard pattern matcher with an
+      implementation based on an NFA. This avoids exponential worst-case
+      behaviour for the old implementation.
+    - ssh-agent(1): fix incorrect reply to "query" SSH_AGENTC_EXTENSION
+      requests.
+    - sshd(8): avoid sending observably different messages for valid vs
+      invalid users in GSSAPIAuthentication (disabled by default).
+    - ssh(1), sshd(8): fix several bugs that incorrectly classified bulk
+      traffic as interactive.
+    - ssh-keygen(1), ssh-add(1): skip unsupported key types when downloading
+      resident keys from a FIDO token. Previously, downloads would abort
+      when one was encountered.
+    - ssh(1): fix a potential use-after-free on an error path if
+      cipher_init() fails.
+    - sshd(8): perform stricter encoding and validation of transport state
+      passed between sshd privilege separation subprocesses. This somewhat
+      further hardens the server against attacks on sshd-auth or
+      sshd-session subprocesses.
+    - ssh-agent(1): avoid possible runtime denial of service by enforcing
+      some limits on the length of usernames in key use constraints.
+    - sftp(1): fix two separate one-byte out-of-bounds reads, in
+      SSH2_FXP_REALPATH and batch command processing.
+    - sftp-server(8): disallow use of the copy-data extension to read and
+      write to the same inode simultaneously.
+    - ssh(1), sshd(8): avoid strlen(NULL) crash if an X11 channel was
+      created before the x11-req SSH_MSG_CHANNEL_REQUEST was sent.
+    - sftp(1), scp(1): avoid a situation where sftp_download() could get
+      stuck in a loop if a broken server repeatedly returned zero length
+      while reading a file.
+    - ssh(1): avoid leaking DNS0x20 case-randomised names into names
+      canonicalised using CanonicalizePermittedCNAMEs.
+    - sftp-server(8): avoid truncation of pathnames passed to lstat() during
+      SSH_FXP_REALPATH handling on systems where PATH_MAX is not the actual
+      max.
+    - ssh(1), sshd(8): correct arming of poll(2) event masks for some
+      socket-type channels.
+    - sshd(8): major refactor of sshd_config parsing and management code, to
+      allow for more exact serialisation/deserialisation across privilege
+      separation boundaries.
+    - ssh-add(1): open connection to the agent only after getopt()
+      processing has completed, to give options like "-v" a chance to
+      display debug information about this operation.
+    - sshd(8): differentiate between execution failures and a subsystem that
+      was not found when logging why a subsystem failed to start.
+    - All: use safer idioms for timegm(3) and mktime(3) error detection.
+    - ssh(1), sshd(8): avoid accepting invalid cipher or MAC lists in config
+      files or command-line arguments. This could cause runtime failures
+      later.
+    - ssh(1): fix NULL deref crash during pubkey auth when using a PEM style
+      private key with no corresponding .pub key adjacent to it (closes:
+      #1134814).
+    - sshd(8): don't print an error message when trying to load a host
+      private key when PKCS#11 keys are in use, as these don't need the
+      private half on the filesystem.
+    - All: don't use deprecated ERR_load_crypto_strings().
+    - ssh(1): properly report errors during configuration default setting.
+    - ssh(1): use correct directive name (Match instead of Host) in error
+      message.
+    - sftp(1): fix "ls -ln" which was not correctly showing numeric UID/GIDs
+      but rather user and group names.
+    - sshd(8): avoid possible NULL dereference if an allocation fails during
+      config parsing.
+    - All: fix ineffective guards against loading overly large public keys
+      in several places.
+    - sftp(1): ensure file descriptors used by sftp to communicate to its
+      ssh(1) subprocess don't leak into executed subprocesses (e.g. via
+      "!").
+    - Sync fmt_scaled.c with OpenBSD upstream, picking up an exactness fix
+      for large exponents.
+    - sshd(8): remove duplicate sandbox entry for clock_gettime64.
+    - Sync getrrsetbyname.c with OpenBSD upstream, picking up robustness
+      fixes.
+    - Fix a number of memory leaks on error paths in the portability code.
+    - Revise the README.privsep documentation to reflect sshd's recent
+      switch to a multi-binary model.
+
+ -- Colin Watson <cjwatson@debian.org>  Mon, 06 Jul 2026 19:11:28 +0100
+
+openssh (1:10.3p1-9) unstable; urgency=medium
+
+  * openssh-client Conflicts: openssh-server (<< 1:10.3p1-6~) (closes:
+    #1141550).
+
+ -- Colin Watson <cjwatson@debian.org>  Mon, 06 Jul 2026 09:51:32 +0100
+
+openssh (1:10.3p1-8) unstable; urgency=medium
+
+  * d/copyright: Add some missing authors.
+  * Standards-Version: 4.7.4.
+  * openssh-tests: Make a couple more scripts executable.
+
+ -- Colin Watson <cjwatson@debian.org>  Fri, 03 Jul 2026 16:54:01 +0100
+
+openssh (1:10.3p1-7) unstable; urgency=medium
+
+  * Reupload with binaries, since openssh-common is new.
+
+ -- Colin Watson <cjwatson@debian.org>  Fri, 03 Jul 2026 00:32:52 +0100
+
+openssh (1:10.3p1-6) unstable; urgency=medium
+
+  * Move documentation to a new openssh-common package (closes: #1070098).
+  * Remove dependency on openssh-client{,-gssapi} from
+    openssh-server{,-gssapi} (closes: #699473).
+  * Use --link-doc on all packages.
+  * Move ssh-keygen and openssh-{pkcs11,sk}-helper to openssh-common.
+
+ -- Colin Watson <cjwatson@debian.org>  Thu, 02 Jul 2026 20:24:29 +0100
+
+openssh (1:10.3p1-5) unstable; urgency=medium
+
+  [ Johannes Schauer Marin Rodrigues ]
+  * Support DPKG_ROOT.
+
+  [ Colin Watson ]
+  * d/copyright: Significantly rework to be lrc-clean.
+
+  [ Roland C. Dowdeswell ]
+  * Fix GSS C25519 server blob bounds check.
+
+ -- Colin Watson <cjwatson@debian.org>  Fri, 26 Jun 2026 16:16:18 +0100
+
+openssh (1:10.3p1-4) unstable; urgency=medium
+
+  * OpenSSL 4 removed support for engines, so only configure with
+    --with-ssl-engine when building for older versions (closes: #1138423).
+
+ -- Colin Watson <cjwatson@debian.org>  Mon, 01 Jun 2026 11:37:05 +0100
+
+openssh (1:10.3p1-3) unstable; urgency=medium
+
+  * Enable regression tests of keyboard-interactive and password
+    authentication.
+  * Add test dependency on procps for pidof (closes: #1136545).
+
+ -- Colin Watson <cjwatson@debian.org>  Fri, 29 May 2026 10:00:29 +0100
+
+openssh (1:10.3p1-2~bpo13+1) trixie-backports; urgency=medium
+
+  * Rebuild for trixie-backports.
+
+ -- Colin Watson <cjwatson@debian.org>  Fri, 29 May 2026 09:55:18 +0100
+
+openssh (1:10.3p1-2) unstable; urgency=medium
+
+  * Correctly set extended type for client-side channels.  Fixes interactive
+    vs bulk IPQoS for client->server traffic.
+  * Build-depend on libselinux-dev rather than libselinux1-dev.
+
+ -- Colin Watson <cjwatson@debian.org>  Sun, 03 May 2026 17:28:29 +0100
+
+openssh (1:10.3p1-1) unstable; urgency=medium
+
+  * New upstream release:
     - CVE-2026-35386: ssh(1): validation of shell metacharacters in user
       names supplied on the command-line was performed too late to prevent
       some situations where they could be expanded from %-tokens in
@@ -55,36 +522,307 @@ openssh (1:10.0p1-7+deb13u3) trixie; urgency=medium
       (requested using "ControlMaster ask/autoask") was not being tested for
       proxy mode multiplexing sessions (i.e. "ssh -O proxy ..."). Reported
       by Michalis Vasileiadis (closes: #1132575).
-  * Cherry-pick IPQoS handling updates from upstream:
-    - Set default IPQoS for interactive sessions to Expedited Forwarding
-      (EF).
-    - Deprecate support for IPv4 type-of-service (TOS) IPQoS keywords.
-    - Make ssh(1) and sshd(8) set IP QoS (aka IP_TOS, IPV6_TCLASS)
-      continually at runtime based on what sessions/channels are open.
-    - Correctly set extended type for client-side channels.  Fixes
-      interactive vs bulk IPQoS for client->server traffic.
+    - ssh(1), sshd(8): support IANA-assigned codepoints for SSH agent
+      forwarding, as per draft-ietf-sshm-ssh-agent. Support for the new
+      names is advertised via the EXT_INFO message. If a server offers
+      support for the new names, then they are used preferentially. Support
+      for the pre-standardisation "@openssh.com" extensions for agent
+      forwarding remains supported.
+    - ssh-agent(1): implement support for draft-ietf-sshm-ssh-agent "query"
+      extension.
+    - ssh-add(1): support querying the protocol extensions via the agent
+      "query" extension with a new -Q flag.
+    - ssh(1): support multiple files in a ssh_config RevokedHostKeys
+      directive.
+    - sshd(8): support multiple files in a sshd_config RevokedKeys
+      directive.
+    - ssh(1): add a ~I escape option that shows information about the
+      current SSH connection (closes: #321525).
+    - ssh(1): add an "ssh -Oconninfo user@host" multiplexing command that
+      shows connection information, similar to the ~I escapechar.
+    - ssh(1): add an "ssh -O channels user@host" multiplexing command to get
+      a running mux process to show information about what channels are
+      currently open.
+    - sshd(8): add 'invaliduser' penalty to PerSourcePenalties, which is
+      applied to login attempts for usernames that do not match real
+      accounts. Defaults to 5s to match 'authfail' but allows administrators
+      to block such attempts for longer if desired.
+    - sshd(8): add a GSSAPIDelegateCredentials option for the server,
+      controlling whether it accepts delegated credentials offered by the
+      client.  This option mirrors the same option in ssh_config.
+    - ssh(1), sshd(8): support the VA DSCP codepoint in the IPQoS directive.
+    - sshd(8): convert PerSourcePenalties to using floating point time,
+      allowing penalties to be less than a second. This is useful if you
+      need to penalise things you expect to occur at >=1 QPS.
+    - ssh-keygen(1): support writing ED25519 keys in PKCS8 format.
+    - Support the ed25519 signature scheme via libcrypto.
+    - sshd(8): make IPQoS first-match-wins in sshd_config, like other
+      configuration directives.
+    - sshd(8): fix potential crash when MaxStartups is using a single
+      argument (i.e. not using the MaxStartups x:y:z form) to a value below
+      10.
+    - sshd(8): fix a potential hang during key exchange if needed DH group
+      values were missing from /etc/moduli.
+    - ssh-agent(1): fix return values from extensions to be correct wrt
+      draft-ietf-sshm-ssh-agent: extension requests should indicate failure
+      using SSH_AGENT_EXTENSION_FAILURE rather than the generic
+      SSH_AGENT_FAILURE error code. This allows the client to discern
+      between "the request failed" and "the agent doesn't support this
+      extension".
+    - ssh(1): use fmprintf for showing challenge-response name and info to
+      preserve UTF-8 characters where appropriate.
+    - scp(1): when uploading a directory using sftp/sftp (e.g. during a
+      recursive transfer), don't clobber the remote directory permissions
+      unless either we created the directory during the transfer or the -p
+      flag was set.
+    - All: implement missing pieces of FIDO/webauthn signature support,
+      mostly related to certificate handling and enable acceptance of this
+      signature format by default.
+    - sshd_config(5): make it clear that DenyUsers/DenyGroups overrides
+      AllowUsers/AllowGroups. Previously we specified the order in which the
+      directives are processed but it was ambiguous as to what happened if
+      both matched.
+    - ssh(1): don't try to match certificates held in an agent to private
+      keys. This matching is done to support certificates that were loaded
+      without their private key material, but is unnecessary for
+      agent-hosted certificate which always have private key material
+      available in the agent. Worse, this matching would mess up the request
+      sent to the agent in such a way as to break usage of these keys when
+      the key usage was restricted in the agent.
+    - sftp(1): if editline has been switched to vi mode (i.e. via "bind -v"
+      in .editrc), setup a keybinding so that command mode can be entered.
+    - ssh(1), sshd(8): improve performance of keying the sntrup761 key
+      agreement algorithm.
+    - ssh(1), sshd(8): enforce maximum packet/block limit during
+      pre-authentication phase.
+    - sftp(1): don't misuse the sftp limits extension's open-handles field.
+      This value is supposed to be the number of handles a server will allow
+      to be opened and not a number of outstanding read/write requests that
+      can be sent during an upload/download.
+    - sshd(8): don't crash at connection time if the main sshd_config lacks
+      any subsystem directive but one is defined in a Match block.
+    - sshd_config(5): add a warning next to the ForceCommand directive that
+      forcing a command doesn't automatically disable forwarding.
+    - sshd_config(5): add a warning that TOKENS are replaced without
+      filtering or escaping and that it's the administrator's responsibility
+      to ensure they are used safely in context.
+    - sshd(8): don't mess up the PerSourceNetBlockSize IPv6 mask if sscanf
+      didn't decode it.
+    - ssh-add(1): when loading FIDO2 resident keys, set the comment to the
+      FIDO application string. This matches the behaviour of ssh-keygen -K.
+    - sshd(8): don't strnvis() log messages that are going to be logged by
+      sshd-auth via its parent sshd-session process, as the parent will also
+      run them though strnvis(). Prevents double-escaping of non-printing
+      characters in some log messages.
+    - ssh-agent(1): escape SSH_AUTH_SOCK paths that are sent to the shell as
+      setenv commands. Unbreaks ssh-agent for home directory paths that
+      contain whitespace (closes: #1118288).
+    - All: Remove unnecessary checks for ECDSA public key validity.
+    - sshd(8): activate UnusedConnectionTimeout only after the last channel
+      has closed. Previously UnusedConnectionTimeout could fire early after
+      a ChannelTimeout. This was not a problem for the OpenSSH client
+      because it terminates once all channels have closed but could cause
+      problems for other clients (e.g. API clients) that do things
+      differently.
+    - scp(1): when using the SFTP protocol for transfers, fix implicit
+      destination path selection when source path ends with "..".
+    - sftp(1): when tab-completing a filename, ensure that the completed
+      string does not end up mid-way through a multibyte character, as this
+      will cause a fatal() later on.
+    - ssh-keygen(1): fix crash at exit (visible via ssh-keygen -D) when
+      multiple keys loaded.
+    - scp(1)/sftp(1): correctly display bandwidths >2GBps in the progress
+      meter.
+    - sshd(8): fix condition introduced in openssh 10.2p1 stable branch
+      where a PAM module that changed the requested username between
+      SSH_MSG_USERAUTH_REQUEST messages during authentication could confuse
+      the PAM stack and let it proceed with a different understanding of the
+      active username than the rest of sshd. Reported by Mike Damm.
+    - sshd(8): immediately report interactive instructions to clients when
+      using keyboard-interactive authentication with PAM.
+    - sshd(8): fix duplicate PAM messages under some situations.
+    - sshd(8): don't leak PAM handle on repeat invocations.
+    - sshd(8): fix ut_type for btmp records, correctly using LOGIN_PROCESS
+      and USER_PROCESS.
+    - sshd(8): allow uname(3) in the seccomp sandbox. This is needed by
+      zlib-ng on RISC-V platforms.
+    - All: remove remaining OpenSSL_add_all_algorithms() calls. We already
+      have OPENSSL_init_crypto() in the compat layer.
 
- -- Colin Watson <cjwatson@debian.org>  Tue, 05 May 2026 11:25:39 +0100
+ -- Colin Watson <cjwatson@debian.org>  Sun, 12 Apr 2026 12:49:45 +0100
 
-openssh (1:10.0p1-7+deb13u2) trixie-security; urgency=medium
+openssh (1:10.2p1-6) unstable; urgency=medium
 
   * CVE-2026-3497: Fix incorrect GSS-API error handling; Replace incorrect
     use of sshpkt_disconnect() with ssh_packet_disconnect(), and properly
     initialize some variables (closes: #1130595; thanks, Marc Deslauriers).
+  * Do not default to weak GSS-API exchange algorithms (closes: #989906,
+    #1131206; LP: #2144812; thanks, Athos Ribeiro).
 
- -- Colin Watson <cjwatson@debian.org>  Sun, 05 Apr 2026 00:29:20 +0100
+ -- Colin Watson <cjwatson@debian.org>  Fri, 27 Mar 2026 18:26:06 +0000
 
-openssh (1:10.0p1-7+deb13u1) trixie; urgency=medium
+openssh (1:10.2p1-5) unstable; urgency=medium
 
-  * CVE-2025-61984: ssh(1): disallow control characters in usernames passed
-    via the commandline or expanded using %-sequences from the configuration
-    file (closes: #1117529).
-  * CVE-2025-61985: ssh(1): disallow \0 characters in ssh:// URIs (closes:
-    #1117530).
+  [ Samuel Thibault ]
+  * Do not link against libcrypt on GNU/Hurd (closes: #1128399).
+
+  [ Colin Watson ]
+  * Install systemd files directly to /usr and drop dh-sequence-movetousr
+    (closes: #1122765).
+
+ -- Colin Watson <cjwatson@debian.org>  Thu, 19 Feb 2026 10:46:15 +0000
+
+openssh (1:10.2p1-4) unstable; urgency=medium
+
+  [ Colin Watson ]
+  * Debconf translations:
+    - Simplified and Traditional Chinese (thanks, Yangfl; closes: #1124970).
+
+  [ Luca Boccassi ]
+  * openssh-client: use sysusers.d instead of manual scripting.
+  * openssh-client: drop compat postinst not needed since bookworm/noble.
+  * openssh-client: drop versioned dependency on i-s-h, satisfied since
+    trixie/noble.
+  * openssh-client: drop dependency on passwd, add recommends on
+    openssh-server.
+  * Use dh-sequence-installsysusers and drop d/rules override.
+
+  [ Christian Göttsche ]
+  * Reorder pam_selinux(7) usage (closes: #747303).
+
+ -- Colin Watson <cjwatson@debian.org>  Wed, 18 Feb 2026 14:09:13 +0000
+
+openssh (1:10.2p1-3) unstable; urgency=medium
+
+  * Drop "Rules-Requires-Root: no", default as of dpkg-dev 1.22.13.
+  * Drop openssh-server's dependency on lsb-base.
+  * Remove support for direct upgrades from before Debian 12 (bookworm).
+  * Rewrite scp-quoting.patch using argv_assemble, and forward it upstream.
+
+ -- Colin Watson <cjwatson@debian.org>  Tue, 02 Dec 2025 14:36:37 +0000
+
+openssh (1:10.2p1-2) unstable; urgency=medium
+
+  * ssh-session-cleanup: Update pattern for sshd-session split in 9.8
+    (closes: #1117965).
+  * Link ssh against ssh-pkcs11.o directly (closes: #1117638, #1117720).
+
+ -- Colin Watson <cjwatson@debian.org>  Fri, 17 Oct 2025 10:14:14 +0100
+
+openssh (1:10.2p1-1) unstable; urgency=medium
+
+  * New upstream release:
+    - ssh-keygen(1): fix download of keys from PKCS#11 tokens.
+
+ -- Colin Watson <cjwatson@debian.org>  Fri, 10 Oct 2025 14:50:27 +0100
+
+openssh (1:10.1p1-2) unstable; urgency=medium
+
+  * Don't reuse c->isatty for signalling that the remote channel has a tty
+    attached (closes: #1117574, #1117594).
+  * Link ssh-keygen directly against ssh-pkcs11.c.
+
+ -- Colin Watson <cjwatson@debian.org>  Thu, 09 Oct 2025 00:54:25 +0100
+
+openssh (1:10.1p1-1) unstable; urgency=medium
+
+  [ Allison Karlitskaya ]
+  * sshd@.service: Support ephemeral keys from VM/container hosts.
+
+  [ Colin Watson ]
+  * New upstream release:
+    - ssh(1): add a warning when the connection negotiates a non-post
+      quantum key agreement algorithm.
+    - ssh(1), sshd(8): major changes to handling of DSCP marking/IPQoS: by
+      default, interactive traffic is assigned to the EF (Expedited
+      Forwarding) class, while non-interactive traffic uses the operating
+      system default DSCP marking.
+    - ssh(1), sshd(8): deprecate support for IPv4 type-of-service (ToS)
+      keywords in the IPQoS configuration directive.
+    - ssh-add(1): when adding certificates to an agent, set the expiry to
+      the certificate expiry time plus a short (5 min) grace period.
+    - All: remove experimental support for XMSS keys.
+    - ssh-agent(1), sshd(8): move agent listener sockets from /tmp to under
+      ~/.ssh/agent for both ssh-agent(1) and forwarded sockets in sshd(8).
+    - CVE-2025-61984: ssh(1): disallow control characters in usernames
+      passed via the commandline or expanded using %-sequences from the
+      configuration file (closes: #1117529).
+    - CVE-2025-61985: ssh(1): disallow \0 characters in ssh:// URIs (closes:
+      #1117530).
+    - ssh(1), sshd(8): add SIGINFO handlers to log active channel and
+      session information.
+    - sshd(8): when refusing a certificate for user authentication, log
+      enough information to identify the certificate in addition to the
+      reason why it was being denied. Makes debugging certificate
+      authorisation problems a bit easier.
+    - ssh(1), ssh-agent(1): support ed25519 keys hosted on PKCS#11 tokens.
+    - ssh(1): add an ssh_config(5) RefuseConnection option that, when
+      encountered while processing an active section in a configuration,
+      terminates ssh(1) with an error message that contains the argument to
+      the option.
+    - sshd(8): make the X11 display number check relative to
+      X11DisplayOffset. This will allow people to use X11DisplayOffset to
+      configure much higher port ranges if they really want, while not
+      changing the default behaviour.
+    - ssh(1): fix delay on X client startup when ObscureKeystrokeTiming is
+      enabled.
+    - sshd(8): increase the maximum size of the supported configuration from
+      256KB to 4MB, which ought to be enough for anybody. Fail early and
+      visibly when this limit is breached.
+    - sftp(1): during sftp uploads, avoid a condition where a failed write
+      could be ignored if a subsequent write succeeded. This is unlikely but
+      technically possible because sftp servers are allowed to reorder
+      requests.
+    - sshd(8): avoid a race condition when the sshd-auth process exits that
+      could cause a spurious error message to be logged.
+    - sshd(8): log at level INFO when PerSourcePenalties actually blocks
+      access to a source address range. Previously this was logged at level
+      VERBOSE, which hid enforcement actions under default config settings.
+    - sshd(8): Make the MaxStartups and PerSourceNetBlockSize options
+      first-match-wins as advertised.
+    - ssh(1): fix an incorrect return value check in the local forward
+      cancellation path that would cause failed cancellations not to be
+      logged.
+    - sshd(8): make "Match !final" not trigger a second parsing pass of
+      ssh_config (unless hostname canonicalisation or a separate "Match
+      final" does).
+    - ssh(1): better debug diagnostics when loading keys. Will now list key
+      fingerprint and algorithm (not just algorithm number) as well as
+      making it explicit which keys didn't load.
+    - All: fix a number of memory leaks found by LeakSanitizer, Coverity and
+      manual inspection.
+    - sshd(8): Output the current name for PermitRootLogin's
+      "prohibit-password" in sshd -T instead of its deprecated alias
+      "without-password" (closes: #1095922).
+    - ssh(1): make writing known_hosts lines more atomic by writing the
+      entire line in one operation and using unbuffered stdio.
+    - sshd(8): check the username didn't change during the PAM transactions.
+    - sshd(8): don't log audit messages with UNKNOWN hostname to avoid slow
+      DNS lookups in the audit subsystem.
+    - All: when making a copy of struct passwd, ensure struct fields are
+      non-NULL.
+    - sshd(8): handle futex_time64 properly in seccomp sandbox.
+    - Add contrib/gnome-ssh-askpass4 for GNOME 40+ using the GCR API.
+    - ssh-agent(1): exit 0 from SIGTERM under systemd socket-activation,
+      preventing a graceful shutdown of an agent via systemd from
+      incorrectly marking the service as "failed".
+  * Drop patches:
+    - no-openssl-version-status.patch: Mostly applied upstream; the rest
+      only applied to OpenSSL < 3, which isn't relevant to current Debian
+      releases.
+    - revert-ipqos-defaults.patch: This new upstream release reworks IPQoS,
+      so let's see how that works in Debian (closes: #1111446).
+  * debian/run-tests: Fix path to dropbear.
+
+ -- Colin Watson <cjwatson@debian.org>  Tue, 07 Oct 2025 22:07:19 +0100
+
+openssh (1:10.0p1-8) unstable; urgency=medium
+
+  * Remove some long-obsolete Conflicts (closes: #54243).
   * Fix mistracking of MaxStartups process exits in some situations (closes:
     #1080350).
 
- -- Colin Watson <cjwatson@debian.org>  Tue, 03 Feb 2026 13:15:29 +0000
+ -- Colin Watson <cjwatson@debian.org>  Sun, 10 Aug 2025 00:07:55 +0100
 
 openssh (1:10.0p1-7) unstable; urgency=medium
 

@@ -98,6 +98,7 @@ case "$1" in
 	;;
 
   reload|force-reload)
+	check_privsep_dir
 	check_for_no_start
 	check_config
 	log_daemon_msg "Reloading OpenBSD Secure Shell server's configuration" "sshd" || true

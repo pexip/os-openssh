@@ -1,4 +1,4 @@
-From 840b02b43ecdeb1a062c487798a26c4b1ca41ac6 Mon Sep 17 00:00:00 2001
+From 2df99655570ddac8418b4913260b8d414e2f7cd9 Mon Sep 17 00:00:00 2001
 From: Colin Watson <cjwatson@debian.org>
 Date: Tue, 7 Oct 2014 13:22:41 +0100
 Subject: Restore TCP wrappers support
@@ -28,10 +28,10 @@ Patch-Name: restore-tcp-wrappers.patch
  3 files changed, 89 insertions(+)
 
 diff --git a/configure.ac b/configure.ac
-index e334ad2ec..06ad5c78a 100644
+index bb4d065f1..1b4cdedf0 100644
 --- a/configure.ac
 +++ b/configure.ac
-@@ -1727,6 +1727,62 @@ else
+@@ -1838,6 +1838,62 @@ else
  	AC_MSG_RESULT([no])
  fi
  
@@ -94,7 +94,7 @@ index e334ad2ec..06ad5c78a 100644
  # Check whether user wants to use ldns
  LDNS_MSG="no"
  AC_ARG_WITH(ldns,
-@@ -5806,6 +5862,7 @@ echo "                       PAM support: $PAM_MSG"
+@@ -5874,6 +5930,7 @@ echo "                       PAM support: $PAM_MSG"
  echo "                   OSF SIA support: $SIA_MSG"
  echo "                 KerberosV support: $KRB5_MSG"
  echo "                   SELinux support: $SELINUX_MSG"
@@ -103,10 +103,10 @@ index e334ad2ec..06ad5c78a 100644
  echo "                   libldns support: $LDNS_MSG"
  echo "  Solaris process contract support: $SPC_MSG"
 diff --git a/sshd-session.c b/sshd-session.c
-index 7d8498a88..c171c8923 100644
+index 1af9bcf4c..39632a8dd 100644
 --- a/sshd-session.c
 +++ b/sshd-session.c
-@@ -109,6 +109,13 @@
+@@ -96,6 +96,13 @@
  #include "srclimit.h"
  #include "dh.h"
  
@@ -120,7 +120,7 @@ index 7d8498a88..c171c8923 100644
  /* Re-exec fds */
  #define REEXEC_DEVCRYPTO_RESERVED_FD	(STDERR_FILENO + 1)
  #define REEXEC_CONFIG_PASS_FD		(STDERR_FILENO + 2)
-@@ -1237,6 +1244,24 @@ main(int ac, char **av)
+@@ -1175,6 +1182,24 @@ main(int ac, char **av)
  #ifdef SSH_AUDIT_EVENTS
  	audit_connection_from(remote_ip, remote_port);
  #endif
@@ -146,10 +146,10 @@ index 7d8498a88..c171c8923 100644
  	rdomain = ssh_packet_rdomain_in(ssh);
  
 diff --git a/sshd.8 b/sshd.8
-index 08ebf53a1..464d402f6 100644
+index 92842e345..ab7eacb1d 100644
 --- a/sshd.8
 +++ b/sshd.8
-@@ -925,6 +925,12 @@ the user's home directory becomes accessible.
+@@ -929,6 +929,12 @@ the user's home directory becomes accessible.
  This file should be writable only by the user, and need not be
  readable by anyone else.
  .Pp
@@ -162,7 +162,7 @@ index 08ebf53a1..464d402f6 100644
  .It Pa /etc/hosts.equiv
  This file is for host-based authentication (see
  .Xr ssh 1 ) .
-@@ -1027,6 +1033,7 @@ The content of this file is not sensitive; it can be world-readable.
+@@ -1033,6 +1039,7 @@ The content of this file is not sensitive; it can be world-readable.
  .Xr ssh-keygen 1 ,
  .Xr ssh-keyscan 1 ,
  .Xr chroot 2 ,

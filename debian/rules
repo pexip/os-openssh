@@ -60,11 +60,6 @@ confflags += --with-4in6
 confflags += --with-privsep-path=/run/sshd
 confflags += --with-pid-dir=/run
 
-# The Hurd needs libcrypt for res_query et al.
-ifeq ($(DEB_HOST_ARCH_OS),hurd)
-confflags += --with-libs=-lcrypt
-endif
-
 # Always use the internal mkdtemp; see https://bugs.debian.org/1001186.
 confflags += ac_cv_func_mkdtemp=no
 
@@ -85,8 +80,9 @@ confflags_udeb := $(confflags)
 confflags += --with-tcp-wrappers
 confflags += --with-pam
 confflags += --with-libedit
-confflags += --with-kerberos5=/usr
+ifeq ($(shell dpkg --compare-versions "$$(dpkg-query -Wf '$${Version}' libssl-dev)" lt 4.0.0 && echo 1),1)
 confflags += --with-ssl-engine
+endif
 confflags += --with-wtmpdb
 ifeq ($(DEB_HOST_ARCH_OS),linux)
 confflags += --with-selinux
@@ -193,18 +189,15 @@ endif
 	rm -f debian/openssh-tests/usr/lib/openssh/regress/misc/sk-dummy/*.lo
 
 override_dh_installdocs:
-	dh_installdocs -Nopenssh-server -Nopenssh-sftp-server
-	dh_installdocs -popenssh-server -popenssh-sftp-server \
-		--link-doc=openssh-client
+	dh_installdocs --link-doc=openssh-common
 	# Avoid breaking dh_installexamples later.
-	mkdir -p debian/openssh-server/usr/share/doc/openssh-client
+	mkdir -p debian/openssh-server/usr/share/doc/openssh-common
+ifeq ($(filter pkg.openssh.nognome,$(DEB_BUILD_PROFILES)),)
+	mkdir -p debian/ssh-askpass-gnome/usr/share/doc/openssh-common
+endif
 
 override_dh_installinit:
 	dh_installinit -R --name ssh
-
-# Can be dropped in compat level 14
-execute_after_dh_installinit:
-	dh_installsysusers
 
 override_dh_installsystemd:
 	dh_installsystemd -popenssh-server ssh.service
@@ -227,8 +220,10 @@ override_dh_runit:
 
 execute_after_dh_fixperms-arch:
 	chmod u+s debian/openssh-client/usr/lib/openssh/ssh-keysign
+	chmod +x debian/openssh-tests/usr/lib/openssh/regress/scp-ssh-wrapper.sh
+	chmod +x debian/openssh-tests/usr/lib/openssh/regress/unittests/hostkeys/mktestdata.sh
 
-# Work around debhelper/dh-exec bug #1017023.
+# Work around dh-exec https://bugs.debian.org/1121699.
 override_dh_missing:
 	dh_missing --list-missing
 

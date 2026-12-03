@@ -1,4 +1,4 @@
-From d6fd5dcdde06aa1a4cab5b1f7a567db52bb2b167 Mon Sep 17 00:00:00 2001
+From dd29f845f95f5f9100beaf0254ab569e9b5776c7 Mon Sep 17 00:00:00 2001
 From: Kees Cook <kees@debian.org>
 Date: Sun, 9 Feb 2014 16:10:06 +0000
 Subject: Add DebianBanner server configuration option
@@ -8,24 +8,24 @@ initial protocol handshake, for those scared by package-versioning.patch.
 
 Bug-Debian: http://bugs.debian.org/562048
 Forwarded: not-needed
-Last-Update: 2025-04-11
+Last-Update: 2026-10-06
 
 Patch-Name: debian-banner.patch
 ---
- kex.c          |  5 +++--
- kex.h          |  2 +-
- servconf.c     | 10 ++++++++++
- servconf.h     |  2 ++
- sshconnect.c   |  2 +-
- sshd-session.c |  2 +-
- sshd_config.5  |  5 +++++
- 7 files changed, 23 insertions(+), 5 deletions(-)
+ kex.c         | 5 +++--
+ kex.h         | 2 +-
+ servconf.c    | 5 +++++
+ servconf.h    | 1 +
+ sshconnect.c  | 2 +-
+ sshd-auth.c   | 2 +-
+ sshd_config.5 | 5 +++++
+ 7 files changed, 17 insertions(+), 5 deletions(-)
 
 diff --git a/kex.c b/kex.c
-index 19b1fcaa8..ca6d5b53d 100644
+index b306d75cf..41aa83bb8 100644
 --- a/kex.c
 +++ b/kex.c
-@@ -1237,7 +1237,7 @@ send_error(struct ssh *ssh, char *msg)
+@@ -1276,7 +1276,7 @@ send_error(struct ssh *ssh, char *msg)
   */
  int
  kex_exchange_identification(struct ssh *ssh, int timeout_ms,
@@ -34,7 +34,7 @@ index 19b1fcaa8..ca6d5b53d 100644
  {
  	int remote_major, remote_minor, mismatch, oerrno = 0;
  	size_t len, n;
-@@ -1255,7 +1255,8 @@ kex_exchange_identification(struct ssh *ssh, int timeout_ms,
+@@ -1294,7 +1294,8 @@ kex_exchange_identification(struct ssh *ssh, int timeout_ms,
  	if (version_addendum != NULL && *version_addendum == '\0')
  		version_addendum = NULL;
  	if ((r = sshbuf_putf(our_version, "SSH-%d.%d-%s%s%s\r\n",
@@ -45,10 +45,10 @@ index 19b1fcaa8..ca6d5b53d 100644
  	    version_addendum == NULL ? "" : version_addendum)) != 0) {
  		oerrno = errno;
 diff --git a/kex.h b/kex.h
-index cd6a40333..6a08023d0 100644
+index 4cd6e0b83..2cb88ad00 100644
 --- a/kex.h
 +++ b/kex.h
-@@ -215,7 +215,7 @@ void	 kex_proposal_populate_entries(struct ssh *, char *prop[PROPOSAL_MAX],
+@@ -203,7 +203,7 @@ void	 kex_proposal_populate_entries(struct ssh *, char *prop[PROPOSAL_MAX],
      const char *, const char *, const char *, const char *, const char *);
  void	 kex_proposal_free_entries(char *prop[PROPOSAL_MAX]);
  
@@ -58,44 +58,11 @@ index cd6a40333..6a08023d0 100644
  struct kex *kex_new(void);
  int	 kex_ready(struct ssh *, char *[PROPOSAL_MAX]);
 diff --git a/servconf.c b/servconf.c
-index d2025592a..4891a43d6 100644
+index 220d04835..b3e3ff237 100644
 --- a/servconf.c
 +++ b/servconf.c
-@@ -221,6 +221,7 @@ initialize_server_options(ServerOptions *options)
- 	options->sshd_session_path = NULL;
- 	options->sshd_auth_path = NULL;
- 	options->refuse_connection = -1;
-+	options->debian_banner = -1;
- }
- 
- /* Returns 1 if a string option is unset or set to "none" or 0 otherwise. */
-@@ -511,6 +512,8 @@ fill_default_server_options(ServerOptions *options)
- 		options->sshd_auth_path = xstrdup(_PATH_SSHD_AUTH);
- 	if (options->refuse_connection == -1)
- 		options->refuse_connection = 0;
-+	if (options->debian_banner == -1)
-+		options->debian_banner = 1;
- 
- 	assemble_algorithms(options);
- 
-@@ -595,6 +598,7 @@ typedef enum {
- 	sExposeAuthInfo, sRDomain, sPubkeyAuthOptions, sSecurityKeyProvider,
- 	sRequiredRSASize, sChannelTimeout, sUnusedConnectionTimeout,
- 	sSshdSessionPath, sSshdAuthPath, sRefuseConnection,
-+	sDebianBanner,
- 	sDeprecated, sIgnore, sUnsupported
- } ServerOpCodes;
- 
-@@ -775,6 +779,7 @@ static struct {
- 	{ "sshdsessionpath", sSshdSessionPath, SSHCFG_GLOBAL },
- 	{ "sshdauthpath", sSshdAuthPath, SSHCFG_GLOBAL },
- 	{ "refuseconnection", sRefuseConnection, SSHCFG_ALL },
-+	{ "debianbanner", sDebianBanner, SSHCFG_GLOBAL },
- 	{ NULL, sBadOption, 0 }
- };
- 
-@@ -2773,6 +2778,10 @@ process_server_config_line_depth(ServerOptions *options, char *line,
- 		multistate_ptr = multistate_flag;
+@@ -2631,6 +2631,10 @@ process_server_config_line_depth(ServerOptions *options, char *line,
+ 		multistate_ptr = multistate_warnweakcrypto;
  		goto parse_multistate;
  
 +	case sDebianBanner:
@@ -105,32 +72,31 @@ index d2025592a..4891a43d6 100644
  	case sDeprecated:
  	case sIgnore:
  	case sUnsupported:
-@@ -3328,6 +3337,7 @@ dump_config(ServerOptions *o)
- 	dump_cfg_fmtint(sFingerprintHash, o->fingerprint_hash);
+@@ -4374,6 +4378,7 @@ dump_config(ServerOptions *o)
  	dump_cfg_fmtint(sExposeAuthInfo, o->expose_userauth_info);
+ 	dump_cfg_fmtint(sWarnWeakCrypto, o->warn_weak_crypto);
  	dump_cfg_fmtint(sRefuseConnection, o->refuse_connection);
 +	dump_cfg_fmtint(sDebianBanner, o->debian_banner);
  
  	/* string arguments */
  	dump_cfg_string(sPidFile, o->pid_file);
 diff --git a/servconf.h b/servconf.h
-index c3f501400..b510992e3 100644
+index 73848c4e6..29f5e5067 100644
 --- a/servconf.h
 +++ b/servconf.h
-@@ -255,6 +255,8 @@ typedef struct {
- 	char   *sshd_auth_path;
- 
- 	int	refuse_connection;
-+
-+	int	debian_banner;
- }       ServerOptions;
- 
- /* Information about the incoming connection as used by Match */
+@@ -214,6 +214,7 @@ SSHCONF_STRING(per_source_penalty_exempt, PerSourcePenaltyExemptList, SSHCFG_GLO
+ SSHCONF_INT(max_authtries, MaxAuthTries, SSHCFG_ALL, NULL, DEFAULT_AUTH_FAIL_MAX, SSHCFG_COPY_MATCH) \
+ SSHCONF_INT(max_sessions, MaxSessions, SSHCFG_ALL, NULL, DEFAULT_SESSIONS_MAX, SSHCFG_COPY_MATCH) \
+ SSHCONF_STRING(banner, Banner, SSHCFG_ALL, SSHCFG_COPY_MATCH) \
++SSHCONF_INTFLAG(debian_banner, DebianBanner, SSHCFG_GLOBAL, 1, SSHCFG_COPY_NONE) \
+ SSHCONF_INTFLAG(use_dns, UseDNS, SSHCFG_GLOBAL, 0, SSHCFG_COPY_NONE) \
+ SSHCONF_INT(client_alive_interval, ClientAliveInterval, SSHCFG_ALL, NULL, 0, SSHCFG_COPY_MATCH) \
+ SSHCONF_INT(client_alive_count_max, ClientAliveCountMax, SSHCFG_ALL, NULL, 3, SSHCFG_COPY_MATCH) \
 diff --git a/sshconnect.c b/sshconnect.c
-index 54de157db..59f66c534 100644
+index 2dd4a2903..4c49feb87 100644
 --- a/sshconnect.c
 +++ b/sshconnect.c
-@@ -1611,7 +1611,7 @@ ssh_login(struct ssh *ssh, Sensitive *sensitive, const char *orighost,
+@@ -1648,7 +1648,7 @@ ssh_login(struct ssh *ssh, Sensitive *sensitive, const char *orighost,
  	lowercase(host);
  
  	/* Exchange protocol version identification strings with the server. */
@@ -139,27 +105,27 @@ index 54de157db..59f66c534 100644
  	    options.version_addendum)) != 0)
  		sshpkt_fatal(ssh, r, "banner exchange");
  
-diff --git a/sshd-session.c b/sshd-session.c
-index 372a610b3..2b6d2a98b 100644
---- a/sshd-session.c
-+++ b/sshd-session.c
-@@ -1295,7 +1295,7 @@ main(int ac, char **av)
- 			fatal("login grace time setitimer failed");
- 	}
+diff --git a/sshd-auth.c b/sshd-auth.c
+index 3adf1a41e..2312a32fa 100644
+--- a/sshd-auth.c
++++ b/sshd-auth.c
+@@ -786,7 +786,7 @@ do_ssh2_kex(struct ssh *ssh)
+ 
+ 	free(hkalgs);
  
 -	if ((r = kex_exchange_identification(ssh, -1,
 +	if ((r = kex_exchange_identification(ssh, -1, options.debian_banner,
  	    options.version_addendum)) != 0)
  		sshpkt_fatal(ssh, r, "banner exchange");
- 
+ 	mm_sshkey_setcompat(ssh); /* tell monitor */
 diff --git a/sshd_config.5 b/sshd_config.5
-index b79e8a3ee..677567908 100644
+index 106f16ed7..fba5761bc 100644
 --- a/sshd_config.5
 +++ b/sshd_config.5
-@@ -629,6 +629,11 @@ or
- .Cm no .
- The default is
- .Cm yes .
+@@ -667,6 +667,11 @@ connection alongside trusted traffic, then compression may leak information
+ about session contents.
+ For this reason, it is not recommended to enable compression for connections
+ that share trusted and untrusted traffic.
 +.It Cm DebianBanner
 +Specifies whether the distribution-specified extra version suffix is
 +included during initial protocol handshake.
