@@ -3,12 +3,10 @@ Replace use of old APIs which are deprecated in OpenSSL 3
 This patch updates the sshkey utility to use non-deprecated
 serialization routines.
 
-diff --git a/sshkey.c b/sshkey.c
-index 1db8378..f332ac6 100644
---- a/sshkey.c
-+++ b/sshkey.c
-@@ -3355,9 +3355,8 @@ sshkey_private_to_blob_pem_pkcs8(struct sshkey *key, struct sshbuf *buf,
- #ifdef OPENSSL_HAS_ECC
+--- openssh.orig/sshkey.c
++++ openssh/sshkey.c
+@@ -3341,9 +3341,8 @@ sshkey_private_to_blob_pem_pkcs8(struct
+ 	switch (key->type) {
  	case KEY_ECDSA:
  		if (format == SSHKEY_PRIVATE_PEM) {
 -			success = PEM_write_bio_ECPrivateKey(bio,
@@ -19,8 +17,8 @@ index 1db8378..f332ac6 100644
  		} else {
  			pkey = key->pkey;
  			EVP_PKEY_up_ref(key->pkey);
-@@ -3367,9 +3366,8 @@ sshkey_private_to_blob_pem_pkcs8(struct sshkey *key, struct sshbuf *buf,
- #endif
+@@ -3352,9 +3351,8 @@ sshkey_private_to_blob_pem_pkcs8(struct
+ 		break;
  	case KEY_RSA:
  		if (format == SSHKEY_PRIVATE_PEM) {
 -			success = PEM_write_bio_RSAPrivateKey(bio,

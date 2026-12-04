@@ -1,0 +1,159 @@
+Replace use of old APIs which are deprecated in OpenSSL 3
+
+This patch updates the new MLKEM768ECDH KEX logic to use
+EVP_PKEY instead of the deprecated EC_KEY.
+
+--- openssh.orig/kexmlkem768ecdh.c
++++ openssh/kexmlkem768ecdh.c
+@@ -41,14 +41,18 @@
+ #include "ssherr.h"
+ 
+ #ifdef WITH_OPENSSL
++
++#include <openssl/evp.h>
++
+ int
+ kex_kem_mlkem768ecdh_keypair(struct kex *kex)
+ {
+ 	struct sshbuf *buf = NULL;
+ 	struct sshbuf *ec_blob = NULL;
+-	EC_KEY *client_key = NULL;
+-	const EC_GROUP *group;
+-	const EC_POINT *public_key;
++	EVP_PKEY *client_key = NULL;
++	EC_GROUP *group = NULL;
++	EC_POINT *pub_key = NULL;
++	BIGNUM *priv_key = NULL;
+ 	u_char *cp = NULL;
+ 	size_t need;
+ 	int r = SSH_ERR_INTERNAL_ERROR;
+@@ -66,40 +70,48 @@ kex_kem_mlkem768ecdh_keypair(struct kex
+ 	dump_digest("client public key mlkem768:", cp,
+ 	    MLKEM768_PUBLICKEYBYTES);
+ #endif
+-	if ((client_key = EC_KEY_new_by_curve_name(kex->ec_nid)) == NULL) {
++	if ((group = EC_GROUP_new_by_curve_name(kex->ec_nid)) == NULL) {
+ 		r = SSH_ERR_ALLOC_FAIL;
+ 		goto out;
+ 	}
+-	if (EC_KEY_generate_key(client_key) != 1) {
++
++	if ((r = kex_ecdh_keygen(kex->ec_nid, &client_key)) != 0) {
++		goto out;
++	}
++
++	if ((pub_key = sshkey_ec_public_as_point(client_key, group)) == NULL ||
++	    (priv_key = sshkey_ec_private_as_bignum(client_key)) == NULL) {
+ 		r = SSH_ERR_LIBCRYPTO_ERROR;
+ 		goto out;
+ 	}
+-	group = EC_KEY_get0_group(client_key);
+-	public_key = EC_KEY_get0_public_key(client_key);
+ 
+ 	if ((ec_blob = sshbuf_new()) == NULL) {
+ 		r = SSH_ERR_ALLOC_FAIL;
+ 		goto out;
+ 	}
+-	if ((r = sshbuf_put_ec(ec_blob, public_key, group)) != 0 ||
++	if ((r = sshbuf_put_ec(ec_blob, pub_key, group)) != 0 ||
+ 	    (r = sshbuf_get_u32(ec_blob, NULL)) != 0 ||
+ 	    (r = sshbuf_putb(buf, ec_blob)) != 0)
+ 		goto out;
+ #ifdef DEBUG_KEXECDH
+ 	fputs("client private key EC:\n", stderr);
+-	sshkey_dump_ec_key(client_key);
++	sshkey_dump_ec_key(group, pub_key, priv_key);
+ #endif
+ 	/* success */
+ 	r = 0;
+ 	kex->ec_client_key = client_key;
+ 	kex->ec_group = group;
+ 	client_key = NULL;	/* owned by the kex */
++	group = NULL; /* owned by the kex */
+ 	kex->client_pub = buf;
+ 	buf = NULL;
+  out:
++	BN_clear_free(priv_key);
++	EC_POINT_clear_free(pub_key);
++	EVP_PKEY_free(client_key);
++	EC_GROUP_free(group);
+ 	sshbuf_free(buf);
+ 	sshbuf_free(ec_blob);
+-	EC_KEY_free(client_key);
+ 	return r;
+ }
+ 
+@@ -108,9 +120,10 @@ kex_kem_mlkem768ecdh_enc(struct kex *kex
+    const struct sshbuf *client_blob, struct sshbuf **server_blobp,
+    struct sshbuf **shared_secretp)
+ {
+-	const EC_GROUP *group;
+-	const EC_POINT *pub_key;
+-	EC_KEY *server_key = NULL;
++	EC_GROUP *group = NULL;
++	EC_POINT *pub_key = NULL;
++	BIGNUM *priv_key = NULL;
++	EVP_PKEY *server_key = NULL;
+ 	struct sshbuf *ec_pub = NULL;
+ 	struct sshbuf *ec_blob = NULL;
+ 	struct sshbuf *ec_shared = NULL;
+@@ -165,21 +178,25 @@ kex_kem_mlkem768ecdh_enc(struct kex *kex
+ 		goto out;
+ 	}
+ 	/* generate ECDH key pair */
+-	if ((server_key = EC_KEY_new_by_curve_name(kex->ec_nid)) == NULL) {
++	if ((group = EC_GROUP_new_by_curve_name(kex->ec_nid)) == NULL) {
+ 		r = SSH_ERR_ALLOC_FAIL;
+ 		goto out;
+ 	}
+-	if (EC_KEY_generate_key(server_key) != 1) {
++
++	if ((r = kex_ecdh_keygen(kex->ec_nid, &server_key)) != 0) {
++		goto out;
++	}
++
++	if ((pub_key = sshkey_ec_public_as_point(server_key, group)) == NULL ||
++	    (priv_key = sshkey_ec_private_as_bignum(server_key)) == NULL) {
+ 		r = SSH_ERR_LIBCRYPTO_ERROR;
+ 		goto out;
+ 	}
+-	group = EC_KEY_get0_group(server_key);
+ #ifdef DEBUG_KEXECDH
+ 	fputs("server private key EC:\n", stderr);
+-	sshkey_dump_ec_key(server_key);
++	sshkey_dump_ec_key(group, pub_key, priv_key);
+ #endif
+ 	/* store server pubkey after ciphertext */
+-	pub_key = EC_KEY_get0_public_key(server_key);
+ 	if ((ec_blob = sshbuf_new()) == NULL) {
+ 		r = SSH_ERR_ALLOC_FAIL;
+ 		goto out;
+@@ -220,12 +237,15 @@ kex_kem_mlkem768ecdh_enc(struct kex *kex
+  out:
+ 	explicit_bzero(hash, sizeof(hash));
+ 	explicit_bzero(shared_secret, sizeof(shared_secret));
+-	EC_KEY_free(server_key);
+ 	sshbuf_free(ec_pub);
+ 	sshbuf_free(ec_blob);
+ 	sshbuf_free(ec_shared);
+ 	sshbuf_free(server_blob);
+ 	sshbuf_free(buf);
++	BN_clear_free(priv_key);
++	EC_POINT_clear_free(pub_key);
++	EVP_PKEY_free(server_key);
++	EC_GROUP_free(group);
+ 	return r;
+ }
+ 
+@@ -298,8 +318,10 @@ kex_kem_mlkem768ecdh_dec(struct kex *kex
+  out:
+ 	explicit_bzero(hash, sizeof(hash));
+ 	explicit_bzero(shared_secret, sizeof(shared_secret));
+-	EC_KEY_free(kex->ec_client_key);
++	EVP_PKEY_free(kex->ec_client_key);
+ 	kex->ec_client_key = NULL;
++	EC_GROUP_free(kex->ec_group);
++	kex->ec_group = NULL;
+ 	sshbuf_free(ec_pub);
+ 	sshbuf_free(ec_shared);
+ 	sshbuf_free(buf);

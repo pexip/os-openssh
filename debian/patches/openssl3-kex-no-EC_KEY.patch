@@ -3,47 +3,33 @@ Replace use of old APIs which are deprecated in OpenSSL 3
 This patch updates key exchange logic to use EVP_PKEY instead
 of the deprecated EC_KEY.
 
-diff --git a/kex.c b/kex.c
-index 6b957e5..0786ec6 100644
---- a/kex.c
-+++ b/kex.c
-@@ -724,7 +724,8 @@ kex_free(struct kex *kex)
+--- openssh.orig/kex.c
++++ openssh/kex.c
+@@ -767,7 +767,8 @@ kex_free(struct kex *kex)
+ 
  #ifdef WITH_OPENSSL
  	DH_free(kex->dh);
- #ifdef OPENSSL_HAS_ECC
 -	EC_KEY_free(kex->ec_client_key);
 +	EVP_PKEY_free(kex->ec_client_key);
 +	EC_GROUP_free(kex->ec_group);
- #endif /* OPENSSL_HAS_ECC */
  #endif /* WITH_OPENSSL */
  	for (mode = 0; mode < MODE_MAX; mode++) {
-diff --git a/kex.h b/kex.h
-index d08988b..ca0209f 100644
---- a/kex.h
-+++ b/kex.h
-@@ -33,19 +33,19 @@
- # include <openssl/bn.h>
- # include <openssl/dh.h>
- # include <openssl/ecdsa.h>
-+# include <openssl/evp.h>
- # ifdef OPENSSL_HAS_ECC
- #  include <openssl/ec.h>
- # else /* OPENSSL_HAS_ECC */
--#  define EC_KEY	void
- #  define EC_GROUP	void
- #  define EC_POINT	void
- # endif /* OPENSSL_HAS_ECC */
- #else /* WITH_OPENSSL */
- # define DH		void
- # define BIGNUM		void
--# define EC_KEY		void
- # define EC_GROUP	void
- # define EC_POINT	void
-+# define EVP_PKEY	void
+ 		kex_free_newkeys(kex->newkeys[mode]);
+--- openssh.orig/kex.h
++++ openssh/kex.h
+@@ -34,10 +34,10 @@
+ #include <openssl/dh.h>
+ #include <openssl/ec.h>
+ #include <openssl/ecdsa.h>
++#include <openssl/evp.h>
+ #else /* OPENSSL */
+ #define BIGNUM		void
+ #define DH		void
+-#define EC_KEY		void
+ #define EC_GROUP	void
  #endif /* WITH_OPENSSL */
  
- #define KEX_COOKIE_LEN	16
-@@ -176,8 +176,8 @@ struct kex {
+@@ -180,8 +180,8 @@ struct kex {
  	/* kex specific state */
  	DH	*dh;			/* DH */
  	u_int	min, max, nbits;	/* GEX */
@@ -54,36 +40,24 @@ index d08988b..ca0209f 100644
  	u_char c25519_client_key[CURVE25519_SIZE]; /* 25519 + KEM */
  	u_char c25519_client_pubkey[CURVE25519_SIZE]; /* 25519 */
  	u_char sntrup761_client_key[crypto_kem_sntrup761_SECRETKEYBYTES]; /* KEM */
-@@ -281,7 +281,6 @@ void	dump_digest(const char *, const u_char *, int);
- #endif
+@@ -239,9 +239,10 @@ int	 kex_dh_enc(struct kex *, const stru
+     struct sshbuf **);
+ int	 kex_dh_dec(struct kex *, const struct sshbuf *, struct sshbuf **);
  
- #if !defined(WITH_OPENSSL) || !defined(OPENSSL_HAS_ECC)
--# undef EC_KEY
- # undef EC_GROUP
- # undef EC_POINT
- #endif
-diff --git a/kexecdh.c b/kexecdh.c
-index efb2e55..bba97ab 100644
---- a/kexecdh.c
-+++ b/kexecdh.c
-@@ -34,7 +34,7 @@
- #include <string.h>
- #include <signal.h>
+-int	 kex_ecdh_dec_key_group(struct kex *, const struct sshbuf *, EC_KEY *key,
++int	 kex_ecdh_dec_key_group(struct kex *, const struct sshbuf *, EVP_PKEY *key,
+ 	    const EC_GROUP *, int, struct sshbuf **);
  
--#include <openssl/ecdh.h>
-+#include "openbsd-compat/openssl-compat.h"
- 
- #include "sshkey.h"
- #include "kex.h"
-@@ -43,47 +43,97 @@
++int	 kex_ecdh_keygen(int curve, EVP_PKEY **ppkey);
+ int	 kex_ecdh_keypair(struct kex *);
+ int	 kex_ecdh_enc(struct kex *, const struct sshbuf *, struct sshbuf **,
+     struct sshbuf **);
+--- openssh.orig/kexecdh.c
++++ openssh/kexecdh.c
+@@ -42,43 +42,93 @@
  #include "ssherr.h"
  
- static int
--kex_ecdh_dec_key_group(struct kex *, const struct sshbuf *, EC_KEY *key,
-+kex_ecdh_dec_key_group(struct kex *, const struct sshbuf *, EVP_PKEY *key,
-     const EC_GROUP *, struct sshbuf **);
- 
-+static int
+ int
 +kex_ecdh_keygen(int curve, EVP_PKEY **ppkey)
 +{
 +	EVP_PKEY_CTX *ctx = NULL;
@@ -124,7 +98,7 @@ index efb2e55..bba97ab 100644
 +	return r;
 +}
 +
- int
++int
  kex_ecdh_keypair(struct kex *kex)
  {
 -	EC_KEY *client_key = NULL;
@@ -172,7 +146,7 @@ index efb2e55..bba97ab 100644
  	kex->ec_client_key = client_key;
  	kex->ec_group = group;
  	client_key = NULL;	/* owned by the kex */
-+	group = NULL;		/* owned by the kex */
++	group = NULL;	/* owned by the kex */
  	kex->client_pub = buf;
  	buf = NULL;
 - out:
@@ -185,7 +159,7 @@ index efb2e55..bba97ab 100644
  	sshbuf_free(buf);
  	return r;
  }
-@@ -92,30 +142,35 @@ int
+@@ -87,30 +137,35 @@ int
  kex_ecdh_enc(struct kex *kex, const struct sshbuf *client_blob,
      struct sshbuf **server_blobp, struct sshbuf **shared_secretp)
  {
@@ -229,7 +203,7 @@ index efb2e55..bba97ab 100644
  	if ((server_blob = sshbuf_new()) == NULL) {
  		r = SSH_ERR_ALLOC_FAIL;
  		goto out;
-@@ -129,20 +184,27 @@ kex_ecdh_enc(struct kex *kex, const struct sshbuf *client_blob,
+@@ -124,20 +179,27 @@ kex_ecdh_enc(struct kex *kex, const stru
  	*server_blobp = server_blob;
  	server_blob = NULL;
   out:
@@ -242,10 +216,10 @@ index efb2e55..bba97ab 100644
  	return r;
  }
  
- static int
+ int
  kex_ecdh_dec_key_group(struct kex *kex, const struct sshbuf *ec_blob,
--    EC_KEY *key, const EC_GROUP *group, struct sshbuf **shared_secretp)
-+    EVP_PKEY *key, const EC_GROUP *group, struct sshbuf **shared_secretp)
+-    EC_KEY *key, const EC_GROUP *group, int raw, struct sshbuf **shared_secretp)
++    EVP_PKEY *key, const EC_GROUP *group, int raw, struct sshbuf **shared_secretp)
  {
  	struct sshbuf *buf = NULL;
  	BIGNUM *shared_secret = NULL;
@@ -259,7 +233,7 @@ index efb2e55..bba97ab 100644
  	int r;
  
  	*shared_secretp = NULL;
-@@ -170,13 +232,40 @@ kex_ecdh_dec_key_group(struct kex *kex, const struct sshbuf *ec_blob,
+@@ -165,12 +227,41 @@ kex_ecdh_dec_key_group(struct kex *kex,
  		r = SSH_ERR_MESSAGE_INCOMPLETE;
  		goto out;
  	}
@@ -292,17 +266,18 @@ index efb2e55..bba97ab 100644
 +		r = SSH_ERR_LIBCRYPTO_ERROR;
 +		goto out;
 +	}
- 	if ((kbuf = malloc(klen)) == NULL ||
- 	    (shared_secret = BN_new()) == NULL) {
++
+ 	if ((kbuf = malloc(klen)) == NULL) {
  		r = SSH_ERR_ALLOC_FAIL;
  		goto out;
  	}
--	if (ECDH_compute_key(kbuf, klen, dh_pub, key, NULL) != (int)klen ||
+-	if (ECDH_compute_key(kbuf, klen, dh_pub, key, NULL) != (int)klen) {
 +	if (EVP_PKEY_derive(ctx, kbuf, &klen) <= 0 ||
- 	    BN_bin2bn(kbuf, klen, shared_secret) == NULL) {
++	    (shared_secret = BN_new()) == NULL) {
  		r = SSH_ERR_LIBCRYPTO_ERROR;
  		goto out;
-@@ -189,6 +278,9 @@ kex_ecdh_dec_key_group(struct kex *kex, const struct sshbuf *ec_blob,
+ 	}
+@@ -195,6 +286,9 @@ kex_ecdh_dec_key_group(struct kex *kex,
  	*shared_secretp = buf;
  	buf = NULL;
   out:
@@ -312,10 +287,10 @@ index efb2e55..bba97ab 100644
  	EC_POINT_clear_free(dh_pub);
  	BN_clear_free(shared_secret);
  	freezero(kbuf, klen);
-@@ -204,8 +296,10 @@ kex_ecdh_dec(struct kex *kex, const struct sshbuf *server_blob,
+@@ -210,8 +304,10 @@ kex_ecdh_dec(struct kex *kex, const stru
  
  	r = kex_ecdh_dec_key_group(kex, server_blob, kex->ec_client_key,
- 	    kex->ec_group, shared_secretp);
+ 	    kex->ec_group, 0, shared_secretp);
 -	EC_KEY_free(kex->ec_client_key);
 +	EVP_PKEY_free(kex->ec_client_key);
  	kex->ec_client_key = NULL;

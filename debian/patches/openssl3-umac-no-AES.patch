@@ -2,11 +2,9 @@ Replace use of old APIs which are deprecated in OpenSSL 3
 
 This patch updates the umac code.
 
-diff --git a/umac.c b/umac.c
-index a710424..8fb73f4 100644
---- a/umac.c
-+++ b/umac.c
-@@ -158,13 +158,41 @@ typedef unsigned int	UWORD;  /* Register */
+--- openssh.orig/umac.c
++++ openssh/umac.c
+@@ -160,13 +160,41 @@ typedef unsigned int	UWORD;  /* Register
  #ifdef WITH_OPENSSL
  #include "openbsd-compat/openssl-compat.h"
  #ifndef USE_BUILTIN_RIJNDAEL

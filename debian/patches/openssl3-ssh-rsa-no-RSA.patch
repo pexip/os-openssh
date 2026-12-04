@@ -2,27 +2,25 @@ Replace use of old APIs which are deprecated in OpenSSL 3
 
 This patch updates the sshkey utility.
 
-Index: os-openssh/sshkey.h
-===================================================================
---- os-openssh.orig/sshkey.h
-+++ os-openssh/sshkey.h
-@@ -34,6 +34,7 @@
- #include <openssl/dsa.h>
- #endif
+--- openssh.orig/sshkey.h
++++ openssh/sshkey.h
+@@ -33,6 +33,7 @@
+ #include <openssl/ec.h>
+ #include <openssl/ecdsa.h>
  #include <openssl/evp.h>
 +#include <openssl/x509.h>
- # ifdef OPENSSL_HAS_ECC
- #  include <openssl/ec.h>
- #  include <openssl/ecdsa.h>
-@@ -54,6 +55,7 @@
- # define EC_GROUP	void
- # define EC_POINT	void
- # define EVP_PKEY	void
-+# define PKCS8_PRIV_KEY_INFO void
+ #define SSH_OPENSSL_VERSION OpenSSL_version(OPENSSL_VERSION)
+ #else /* OPENSSL */
+ #define BIGNUM		void
+@@ -41,6 +42,7 @@
+ #define EC_GROUP	void
+ #define EC_POINT	void
+ #define EVP_PKEY	void
++#define PKCS8_PRIV_KEY_INFO	void
  #define SSH_OPENSSL_VERSION "without OpenSSL"
  #endif /* WITH_OPENSSL */
  
-@@ -328,6 +330,9 @@ int sshkey_check_rsa_length(const struct
+@@ -311,6 +313,9 @@ int	ssh_ed25519_encode_store_sig(const u
  /* XXX should be internal, but used by ssh-keygen */
  int ssh_rsa_complete_crt_parameters(const BIGNUM *, const BIGNUM *,
      const BIGNUM *, const BIGNUM *, BIGNUM **, BIGNUM **);
@@ -30,34 +28,32 @@ Index: os-openssh/sshkey.h
 +    const BIGNUM *p, const BIGNUM *q, const BIGNUM *dmp1, const BIGNUM *dmq1,
 +    const BIGNUM *iqmp, PKCS8_PRIV_KEY_INFO **ppkcs8);
  
- /* stateful keys (e.g. XMSS) */
- int	 sshkey_set_filename(struct sshkey *, const char *);
-@@ -360,6 +365,7 @@ int	sshkey_private_deserialize_sk(struct
- # undef EC_GROUP
- # undef EC_POINT
- # undef EVP_PKEY
-+# undef PKCS8_PRIV_KEY_INFO
- #else
- # if !defined(OPENSSL_HAS_ECC)
- #  undef EC_KEY
-Index: os-openssh/ssh-rsa.c
-===================================================================
---- os-openssh.orig/ssh-rsa.c
-+++ os-openssh/ssh-rsa.c
-@@ -21,8 +21,10 @@
+ void	 sshkey_sig_details_free(struct sshkey_sig_details *);
+ 
+@@ -335,6 +340,7 @@ int	sshkey_private_deserialize_sk(struct
+ #undef EC_GROUP
+ #undef EC_POINT
+ #undef EVP_PKEY
++#undef PKCS8_PRIV_KEY_INFO
+ #endif /* WITH_OPENSSL */
+ 
+ #endif /* SSHKEY_H */
+--- openssh.orig/ssh-rsa.c
++++ openssh/ssh-rsa.c
+@@ -22,8 +22,10 @@
  
  #include <sys/types.h>
  
 +#include <openssl/asn1t.h>
+ #include <openssl/bn.h>
  #include <openssl/evp.h>
- #include <openssl/err.h>
 +#include <openssl/x509.h>
  
  #include <stdarg.h>
  #include <string.h>
-@@ -36,6 +38,46 @@
- 
- #include "openbsd-compat/openssl-compat.h"
+@@ -34,6 +36,46 @@
+ #include "sshkey.h"
+ #include "digest.h"
  
 +typedef struct {
 +	const BIGNUM *n;
@@ -102,7 +98,7 @@ Index: os-openssh/ssh-rsa.c
  static u_int
  ssh_rsa_size(const struct sshkey *k)
  {
-@@ -64,7 +106,7 @@ ssh_rsa_equal(const struct sshkey *a, co
+@@ -62,7 +104,7 @@ ssh_rsa_equal(const struct sshkey *a, co
  {
  	if (a->pkey == NULL || b->pkey == NULL)
  		return 0;
@@ -111,7 +107,7 @@ Index: os-openssh/ssh-rsa.c
  }
  
  static int
-@@ -72,20 +114,30 @@ ssh_rsa_serialize_public(const struct ss
+@@ -70,20 +112,30 @@ ssh_rsa_serialize_public(const struct ss
      enum sshkey_serialize_rep opts)
  {
  	int r;
@@ -151,7 +147,7 @@ Index: os-openssh/ssh-rsa.c
  }
  
  static int
-@@ -93,28 +145,51 @@ ssh_rsa_serialize_private(const struct s
+@@ -91,28 +143,51 @@ ssh_rsa_serialize_private(const struct s
      enum sshkey_serialize_rep opts)
  {
  	int r;
@@ -213,7 +209,7 @@ Index: os-openssh/ssh-rsa.c
  }
  
  static int
-@@ -156,80 +231,167 @@ ssh_rsa_generate(struct sshkey *k, int b
+@@ -154,80 +229,167 @@ ssh_rsa_generate(struct sshkey *k, int b
  static int
  ssh_rsa_copy_public(const struct sshkey *from, struct sshkey *to)
  {
@@ -415,7 +411,7 @@ Index: os-openssh/ssh-rsa.c
  static int
  ssh_rsa_deserialize_private(const char *ktype, struct sshbuf *b,
      struct sshkey *key)
-@@ -238,28 +400,23 @@ ssh_rsa_deserialize_private(const char *
+@@ -236,28 +398,23 @@ ssh_rsa_deserialize_private(const char *
  	BIGNUM *rsa_n = NULL, *rsa_e = NULL, *rsa_d = NULL;
  	BIGNUM *rsa_iqmp = NULL, *rsa_p = NULL, *rsa_q = NULL;
  	BIGNUM *rsa_dmp1 = NULL, *rsa_dmq1 = NULL;
@@ -450,7 +446,7 @@ Index: os-openssh/ssh-rsa.c
  	}
  	if ((r = sshbuf_get_bignum2(b, &rsa_d)) != 0 ||
  	    (r = sshbuf_get_bignum2(b, &rsa_iqmp)) != 0 ||
-@@ -269,35 +426,32 @@ ssh_rsa_deserialize_private(const char *
+@@ -267,35 +424,32 @@ ssh_rsa_deserialize_private(const char *
  	if ((r = ssh_rsa_complete_crt_parameters(rsa_d, rsa_p, rsa_q,
  	    rsa_iqmp, &rsa_dmp1, &rsa_dmq1)) != 0)
  		goto out;

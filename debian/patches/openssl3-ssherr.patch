@@ -1,0 +1,13 @@
+Remove use of deprecated ERR_get_error_line_data function
+
+--- openssh.orig/ssherr-libcrypto.c
++++ openssh/ssherr-libcrypto.c
+@@ -37,7 +37,7 @@ ssherr_libcrypto(void)
+ 	int ln, fl;
+ 
+ 	OPENSSL_init_crypto(OPENSSL_INIT_LOAD_CRYPTO_STRINGS, NULL);
+-	while ((e = ERR_get_error_line_data(&file, &ln, &data, &fl)) != 0) {
++	while ((e = ERR_get_error_all(&file, &ln, NULL, &data, &fl)) != 0) {
+ 		ERR_error_string_n(e, buf, sizeof(buf));
+ 		snprintf(msg, sizeof(msg), "%s:%s:%d:%s", buf, file, ln,
+ 		    (fl & ERR_TXT_STRING) ? data : "");

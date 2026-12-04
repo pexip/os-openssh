@@ -25,7 +25,6 @@ regress-conch-dev-zero.patch
 extra-config.patch
 openssl3-api.patch
 openssl3-regress-setup.patch
-openssl3-regress-no-DSA.patch
 openssl3-regress-keytests.patch
 openssl3-compat.patch
 openssl3-clean-dsa-rsa-from-sshkey.patch
@@ -41,5 +40,6 @@ openssl3-dh-no-DH.patch
 openssl3-umac-no-AES.patch
 openssl3-ssh-keygen-no-legacy.patch
 openssl3-libressl-api-compat-IV.patch
-openssl3-sshd-auth.patch
+openssl3-kex-mlkem768ecdh-no-EC_KEY.patch
+openssl3-ssherr.patch
 openssh-6.5p1-fips.patch

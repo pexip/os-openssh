@@ -2,11 +2,9 @@ Replace use of old APIs which are deprecated in OpenSSL 3
 
 This patch updates moduli handling.
 
-diff --git a/moduli.c b/moduli.c
-index 8dd36b1..f097210 100644
---- a/moduli.c
-+++ b/moduli.c
-@@ -744,41 +744,23 @@ prime_test(FILE *in, FILE *out, u_int32_t trials, u_int32_t generator_wanted,
+--- openssh.orig/moduli.c
++++ openssh/moduli.c
+@@ -702,41 +702,23 @@ prime_test(FILE *in, FILE *out, uint32_t
  		count_possible++;
  
  		/*
