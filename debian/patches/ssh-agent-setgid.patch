@@ -1,4 +1,4 @@
-From 386a2152594d6e53db899af4bdb2ea568e6c0065 Mon Sep 17 00:00:00 2001
+From 84801db2e19060ab34d8527ff76c00b42db4b596 Mon Sep 17 00:00:00 2001
 From: Colin Watson <cjwatson@debian.org>
 Date: Sun, 9 Feb 2014 16:10:13 +0000
 Subject: Document consequences of ssh-agent being setgid in ssh-agent(1)
@@ -13,10 +13,10 @@ Patch-Name: ssh-agent-setgid.patch
  1 file changed, 15 insertions(+)
 
 diff --git a/ssh-agent.1 b/ssh-agent.1
-index 533ad6d3a..43f9cf7aa 100644
+index 96fa85e9c..9b2487b5e 100644
 --- a/ssh-agent.1
 +++ b/ssh-agent.1
-@@ -284,6 +284,21 @@ socket and stores its pathname in this variable.
+@@ -333,6 +333,21 @@ socket and stores its pathname in this variable.
  It is accessible only to the current user,
  but is easily abused by root or another instance of the same user.
  .El
@@ -37,4 +37,4 @@ index 533ad6d3a..43f9cf7aa 100644
 +so in the program executed by ssh-agent.
  .Sh FILES
  .Bl -tag -width Ds
- .It Pa $TMPDIR/ssh-XXXXXXXXXX/agent.<ppid>
+ .It Pa $HOME/.ssh/agent/s.*

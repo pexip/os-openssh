@@ -8,24 +8,17 @@ Depends:
  devscripts,
  dropbear,
  haveged,
+ openssh-client,
+ openssh-server,
  openssh-tests,
  openssl,
+ passwd,
+ procps,
  putty-tools,
+ pwgen,
  python3-twisted,
  sudo,
  sysvinit-utils,
-
-Tests:
- ssh-gssapi,
-Restrictions:
- allow-stderr,
- isolation-container,
- needs-root,
-Depends:
- adduser,
- krb5-admin-server,
- krb5-kdc,
- openssh-server-gssapi,
 
 Tests:
  socket-activation,
@@ -34,7 +27,9 @@ Restrictions:
  isolation-container,
  needs-sudo,
 Depends:
+ openssh-client,
  openssh-server,
+ passwd,
 
 Tests:
  xinetd,
@@ -43,5 +38,32 @@ Restrictions:
  isolation-container,
  needs-sudo,
 Depends:
+ netcat-openbsd,
+ openssh-client,
  openssh-server,
+ passwd,
  xinetd,
+
+Tests:
+ password-auth-no-pam,
+Restrictions:
+ allow-stderr,
+ isolation-container,
+ needs-root,
+Depends:
+ openssh-client,
+ openssh-server,
+ passwd,
+ sshpass,
+
+# Regression test for Debian #1148080 / LP: #2169738
+Tests:
+ purge-keeps-config-with-counterpart,
+Restrictions:
+ allow-stderr,
+ breaks-testbed,
+ isolation-container,
+ needs-root,
+Depends:
+ openssh-client,
+ openssh-server,

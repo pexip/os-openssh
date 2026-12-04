@@ -1,4 +1,4 @@
-From 38ff54854c66202fb6aa027297388d16a30a410c Mon Sep 17 00:00:00 2001
+From 8797e2908c7933c33f3221b7cd1de0d15bd39a5e Mon Sep 17 00:00:00 2001
 From: Richard Kettlewell <rjk@greenend.org.uk>
 Date: Sun, 9 Feb 2014 16:09:52 +0000
 Subject: Various keepalive extensions
@@ -16,37 +16,37 @@ keepalives.
 Author: Ian Jackson <ian@chiark.greenend.org.uk>
 Author: Matthew Vernon <matthew@debian.org>
 Author: Colin Watson <cjwatson@debian.org>
-Last-Update: 2025-04-10
+Last-Update: 2026-10-06
 
 Patch-Name: keepalive-extensions.patch
 ---
  readconf.c    | 14 ++++++++++++--
- ssh_config.5  | 21 +++++++++++++++++++--
+ ssh_config.5  | 15 +++++++++++++--
  sshd_config.5 |  3 +++
- 3 files changed, 34 insertions(+), 4 deletions(-)
+ 3 files changed, 28 insertions(+), 4 deletions(-)
 
 diff --git a/readconf.c b/readconf.c
-index 2b6f2c1e3..5a38016eb 100644
+index 55bfbb05a..e401c4d51 100644
 --- a/readconf.c
 +++ b/readconf.c
-@@ -184,6 +184,7 @@ typedef enum {
+@@ -167,6 +167,7 @@ typedef enum {
  	oSecurityKeyProvider, oKnownHostsCommand, oRequiredRSASize,
  	oEnableEscapeCommandline, oObscureKeystrokeTiming, oChannelTimeout,
- 	oVersionAddendum,
+ 	oVersionAddendum, oRefuseConnection, oWarnWeakCrypto,
 +	oProtocolKeepAlives, oSetupTimeOut,
  	oIgnore, oIgnoredUnknownOption, oDeprecated, oUnsupported
  } OpCodes;
  
-@@ -348,6 +349,8 @@ static struct {
- 	{ "obscurekeystroketiming", oObscureKeystrokeTiming },
- 	{ "channeltimeout", oChannelTimeout },
+@@ -321,6 +322,8 @@ static struct {
  	{ "versionaddendum", oVersionAddendum },
+ 	{ "refuseconnection", oRefuseConnection },
+ 	{ "warnweakcrypto", oWarnWeakCrypto },
 +	{ "protocolkeepalives", oProtocolKeepAlives },
 +	{ "setuptimeout", oSetupTimeOut },
  
  	{ NULL, oBadOption }
  };
-@@ -1230,6 +1233,7 @@ process_config_line_depth(Options *options, struct passwd *pw, const char *host,
+@@ -1223,6 +1226,7 @@ process_config_line_depth(Options *options, struct passwd *pw, const char *host,
  		argv_consume(&ac);
  		break;
  	case oConnectTimeout:
@@ -54,7 +54,7 @@ index 2b6f2c1e3..5a38016eb 100644
  		intptr = &options->connection_timeout;
  parse_time:
  		arg = argv_next(&ac, &av);
-@@ -1972,6 +1976,7 @@ parse_pubkey_algos:
+@@ -1927,6 +1931,7 @@ parse_pubkey_algos:
  		goto parse_flag;
  
  	case oServerAliveInterval:
@@ -62,7 +62,7 @@ index 2b6f2c1e3..5a38016eb 100644
  		intptr = &options->server_alive_interval;
  		goto parse_time;
  
-@@ -2980,8 +2985,13 @@ fill_default_options(Options * options)
+@@ -2979,8 +2984,13 @@ fill_default_options(Options * options)
  		options->rekey_interval = 0;
  	if (options->verify_host_key_dns == -1)
  		options->verify_host_key_dns = 0;
@@ -79,10 +79,10 @@ index 2b6f2c1e3..5a38016eb 100644
  		options->server_alive_count_max = 3;
  	if (options->control_master == -1)
 diff --git a/ssh_config.5 b/ssh_config.5
-index cb65089f6..a82ea54db 100644
+index e65bc1252..e675a23d7 100644
 --- a/ssh_config.5
 +++ b/ssh_config.5
-@@ -335,9 +335,13 @@ If set to
+@@ -365,9 +365,13 @@ If set to
  .Cm yes ,
  user interaction such as password prompts and host key confirmation requests
  will be disabled.
@@ -97,7 +97,7 @@ index cb65089f6..a82ea54db 100644
  The argument must be
  .Cm yes
  or
-@@ -658,6 +662,8 @@ Specifies the timeout (in seconds) used when connecting to the
+@@ -696,6 +700,8 @@ Specifies the timeout (in seconds) used when connecting to the
  SSH server, instead of using the default system TCP timeout.
  This timeout is applied both to establishing the connection and to performing
  the initial SSH protocol handshake and key exchange.
@@ -106,7 +106,7 @@ index cb65089f6..a82ea54db 100644
  .It Cm ControlMaster
  Enables the sharing of multiple sessions over a single network connection.
  When set to
-@@ -1982,7 +1988,12 @@ from the server,
+@@ -1959,7 +1965,12 @@ from the server,
  will send a message through the encrypted
  channel to request a response from the server.
  The default
@@ -120,27 +120,14 @@ index cb65089f6..a82ea54db 100644
  .It Cm SessionType
  May be used to either request invocation of a subsystem on the remote system,
  or to prevent the execution of a remote command at all.
-@@ -2105,6 +2116,12 @@ Specifies whether the system should send TCP keepalive messages to the
- other side.
- If they are sent, death of the connection or crash of one
- of the machines will be properly noticed.
-+This option only uses TCP keepalives (as opposed to using ssh level
-+keepalives), so takes a long time to notice when the connection dies.
-+As such, you probably want
-+the
-+.Cm ServerAliveInterval
-+option as well.
- However, this means that
- connections will die if the route is down temporarily, and some people
- find it annoying.
 diff --git a/sshd_config.5 b/sshd_config.5
-index c36484972..b79e8a3ee 100644
+index 3560ec8b8..106f16ed7 100644
 --- a/sshd_config.5
 +++ b/sshd_config.5
-@@ -1996,6 +1996,9 @@ This avoids infinitely hanging sessions.
- .Pp
- To disable TCP keepalive messages, the value should be set to
- .Cm no .
+@@ -2059,6 +2059,9 @@ See also
+ .Cm ClientAliveInterval
+ for a more robust connection failure detection mechanism that works at the
+ SSH protocol level.
 +.Pp
 +This option was formerly called
 +.Cm KeepAlive .

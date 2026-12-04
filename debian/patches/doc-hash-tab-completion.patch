@@ -1,4 +1,4 @@
-From e543205e05bf22f8fc597501b2193ed96ec7baf4 Mon Sep 17 00:00:00 2001
+From 46162522dbac6c9f081d011d108e64b3a4a8b648 Mon Sep 17 00:00:00 2001
 From: Colin Watson <cjwatson@debian.org>
 Date: Sun, 9 Feb 2014 16:10:11 +0000
 Subject: Document that HashKnownHosts may break tab-completion
@@ -13,10 +13,10 @@ Patch-Name: doc-hash-tab-completion.patch
  1 file changed, 3 insertions(+)
 
 diff --git a/ssh_config.5 b/ssh_config.5
-index dd0084c82..0356de8b0 100644
+index cf3fb2e45..f343941c9 100644
 --- a/ssh_config.5
 +++ b/ssh_config.5
-@@ -1060,6 +1060,9 @@ Note that existing names and addresses in known hosts files
+@@ -1041,6 +1041,9 @@ Note that existing names and addresses in known hosts files
  will not be converted automatically,
  but may be manually hashed using
  .Xr ssh-keygen 1 .

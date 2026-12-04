@@ -1,4 +1,0 @@
-rm_conffile /etc/init/ssh.conf
-rm_conffile /etc/network/if-up.d/openssh-server 1:7.9p1-1~
-rm_conffile /etc/default/ssh 1:9.0p1-0pexip12~
-rm_conffile /etc/init.d/ssh 1:9.0p1-0pexip12~

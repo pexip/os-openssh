@@ -3,7 +3,16 @@ include:
   - https://salsa.debian.org/salsa-ci-team/pipeline/raw/master/recipes/debian.yml
 
 variables:
+  SALSA_CI_DISABLE_LICENSERECON: 0
   SALSA_CI_ENABLE_BUILD_PACKAGE_PROFILES: 1
+
+autopkgtest:
+  extends: .test-autopkgtest
+  parallel:
+    matrix:
+      - SALSA_CI_AUTOPKGTEST_ARGS:
+          - "--test-name=regress"
+          - "--skip-test=regress"
 
 test-build-profiles:
   extends: .test-build-package-profiles

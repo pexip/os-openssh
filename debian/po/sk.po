@@ -1,0 +1,56 @@
+# Slovak translation of openssh debconf templates.
+# Copyright (C) 2026 THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the openssh package.
+# Damian Daniel <damian@danielovci.net>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: openssh\n"
+"Report-Msgid-Bugs-To: openssh@packages.debian.org\n"
+"POT-Creation-Date: 2014-03-20 02:06+0000\n"
+"PO-Revision-Date: 2026-07-27 12:00+0100\n"
+"Last-Translator: Damian Daniel <damian@danielovci.net>\n"
+"Language-Team: Slovak <sk-i18n@lists.linux.sk>\n"
+"Language: sk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. Type: boolean
+#. Description
+#: ../openssh-server.templates:1001
+msgid "Disable SSH password authentication for root?"
+msgstr "Zakázať prihlasovanie roota cez SSH pomocou hesla?"
+
+#. Type: boolean
+#. Description
+#: ../openssh-server.templates:1001
+msgid ""
+"Previous versions of openssh-server permitted logging in as root over SSH "
+"using password authentication. The default for new installations is now "
+"\"PermitRootLogin prohibit-password\", which disables password "
+"authentication for root without breaking systems that have explicitly "
+"configured SSH public key authentication for root."
+msgstr ""
+"Predchádzajúce verzie balíka openssh-server umožňovali prihlásenie ako root "
+"cez SSH pomocou autentifikácie heslom. Predvolené nastavenie pre nové "
+"inštalácie je teraz „PermitRootLogin prohibit-password“, ktoré zakazuje "
+"autentifikáciu heslom pre používateľa root bez toho, aby to poškodilo "
+"systémy, ktoré majú explicitne nastavenú autentifikáciu pomocou verejného "
+"kľúča SSH pre roota."
+
+#. Type: boolean
+#. Description
+#: ../openssh-server.templates:1001
+msgid ""
+"This change makes systems more secure against brute-force password "
+"dictionary attacks on the root user (a very common target for such attacks). "
+"However, it may break systems that are set up with the expectation of being "
+"able to SSH as root using password authentication. You should only make this "
+"change if you do not need to do that."
+msgstr ""
+"Táto zmena robí systémy bezpečnejšie proti útokom hrubou silou (slovníkovým "
+"útokom na heslo) zameraným na používateľa root (veľmi častý cieľ takýchto "
+"útokov). Môže však poškodiť systémy, ktoré sú nastavené s predpokladom, že "
+"sa dá prihlásiť cez SSH ako root pomocou autentifikácie heslom. Túto zmenu "
+"by ste mali vykonať iba vtedy, ak túto možnosť nepotrebujete."

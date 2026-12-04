@@ -1,4 +1,4 @@
-From 3785943259d3d91473571aea827e3b09ecc53a23 Mon Sep 17 00:00:00 2001
+From c1b2eae293f34f77dfa93b9c81f73fa31e789c91 Mon Sep 17 00:00:00 2001
 From: Steve Langasek <steve.langasek@ubuntu.com>
 Date: Thu, 1 Sep 2022 16:03:37 +0100
 Subject: Support systemd socket activation
@@ -19,10 +19,10 @@ Patch-Name: systemd-socket-activation.patch
  2 files changed, 118 insertions(+), 14 deletions(-)
 
 diff --git a/configure.ac b/configure.ac
-index 06ad5c78a..75e50acf3 100644
+index 1b4cdedf0..5b4fbc183 100644
 --- a/configure.ac
 +++ b/configure.ac
-@@ -974,6 +974,7 @@ int main(void) { if (NSVersionOfRunTimeLibrary("System") >= (60 << 16))
+@@ -999,6 +999,7 @@ int main(void) { if (NSVersionOfRunTimeLibrary("System") >= (60 << 16))
  	)
  
  	AC_DEFINE([SYSTEMD_NOTIFY], [1], [Have sshd notify systemd on start/reload])
@@ -31,11 +31,11 @@ index 06ad5c78a..75e50acf3 100644
  	case `uname -r` in
  	1.*|2.0.*)
 diff --git a/sshd.c b/sshd.c
-index c9ea8e385..802cbe760 100644
+index da2aba936..4c04c09d1 100644
 --- a/sshd.c
 +++ b/sshd.c
-@@ -96,9 +96,17 @@
- #include "atomicio.h"
+@@ -85,9 +85,17 @@
+ #include "monitor_wrap.h"
  
  /* Re-exec fds */
 -#define REEXEC_DEVCRYPTO_RESERVED_FD	(STDERR_FILENO + 1)
@@ -55,7 +55,7 @@ index c9ea8e385..802cbe760 100644
  
  extern char *__progname;
  
-@@ -802,6 +810,88 @@ send_rexec_state(int fd)
+@@ -801,6 +809,88 @@ send_rexec_state(int fd)
  	exit(0);
  }
  
@@ -144,7 +144,7 @@ index c9ea8e385..802cbe760 100644
  /*
   * Listen for TCP connections
   */
-@@ -881,6 +971,9 @@ static void
+@@ -880,6 +970,9 @@ static void
  server_listen(void)
  {
  	u_int i;
@@ -154,7 +154,7 @@ index c9ea8e385..802cbe760 100644
  
  	/* Initialise per-source limit tracking. */
  	srclimit_init(options.max_startups,
-@@ -890,17 +983,27 @@ server_listen(void)
+@@ -889,17 +982,27 @@ server_listen(void)
  	    &options.per_source_penalty,
  	    options.per_source_penalty_exempt);
  
@@ -192,8 +192,8 @@ index c9ea8e385..802cbe760 100644
  	if (!num_listen_socks)
  		fatal("Cannot bind any address.");
  }
-@@ -1461,7 +1564,7 @@ main(int ac, char **av)
- 	if (!test_flag && !inetd_flag && !do_dump_cfg && !path_absolute(av[0]))
+@@ -1487,7 +1590,7 @@ main(int ac, char **av)
+ 	if (!test_flag && !inetd_flag && !do_dump_cfg && !path_absolute(execpath))
  		fatal("sshd requires execution with an absolute path");
  
 -	closefrom(STDERR_FILENO + 1);

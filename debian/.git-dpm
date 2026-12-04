@@ -1,12 +1,12 @@
 # see git-dpm(1) from git-dpm package
-aa43d30c43eee0901aa8e3993b47c712e4d4ae16
-aa43d30c43eee0901aa8e3993b47c712e4d4ae16
-860fa104f07024318a40065f07708daa5753f55d
-860fa104f07024318a40065f07708daa5753f55d
-openssh_10.0p1.orig.tar.gz
-ac4205e827aea383bf316a33a0e2d5b66b85fcf8
-1972675
+df669d6df7ad1900caa96c089d295a528583ca23
+df669d6df7ad1900caa96c089d295a528583ca23
+5ecef28b535f3af33592fad707f2f88da5126530
+5ecef28b535f3af33592fad707f2f88da5126530
+openssh_10.6p2.orig.tar.gz
+c91a0b7860c80f29db874044af4d1a6f906231d9
+2355372
 debianTag="debian/%e%%%V"
 patchedTag="patched/%e%%%V"
 upstreamTag="upstream/%U"
-signature:9623202a5dd2cee22dc5bdbe73144d15730b1f97:833:openssh_10.0p1.orig.tar.gz.asc
+signature:3ed39fb5b3a66d71f5cf6f428ee11ec2fa3acaad:833:openssh_10.6p2.orig.tar.gz.asc
