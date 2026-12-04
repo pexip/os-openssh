@@ -2,19 +2,9 @@ Replace use of old APIs which are deprecated in OpenSSL 3
 
 This patch updates the ssh-keygen utility.
 
-diff --git a/ssh-keygen.c b/ssh-keygen.c
-index 8396c40..51405d2 100644
---- a/ssh-keygen.c
-+++ b/ssh-keygen.c
-@@ -21,6 +21,7 @@
- #ifdef WITH_OPENSSL
- #include <openssl/evp.h>
- #include <openssl/pem.h>
-+#include <openssl/x509.h>
- #include "openbsd-compat/openssl-compat.h"
- #endif
- 
-@@ -378,9 +379,8 @@ do_convert_to_pkcs8(struct sshkey *k)
+--- openssh.orig/ssh-keygen.c
++++ openssh/ssh-keygen.c
+@@ -356,14 +356,12 @@ do_convert_to_pkcs8(struct sshkey *k)
  {
  	switch (sshkey_type_plain(k->type)) {
  	case KEY_RSA:
@@ -24,11 +14,6 @@ index 8396c40..51405d2 100644
 +		if (!PEM_write_PUBKEY(stdout, k->pkey))
 +			fatal("PEM_write_PUBKEY failed");
  		break;
- #ifdef WITH_DSA
- 	case KEY_DSA:
-@@ -390,9 +390,8 @@ do_convert_to_pkcs8(struct sshkey *k)
- #endif
- #ifdef OPENSSL_HAS_ECC
  	case KEY_ECDSA:
 -		if (!PEM_write_EC_PUBKEY(stdout,
 -		    EVP_PKEY_get0_EC_KEY(k->pkey)))
@@ -36,9 +21,9 @@ index 8396c40..51405d2 100644
 +		if (!PEM_write_PUBKEY(stdout, k->pkey))
 +			fatal("PEM_write_PUBKEY failed");
  		break;
- #endif
  	default:
-@@ -406,9 +405,10 @@ do_convert_to_pem(struct sshkey *k)
+ 		fatal_f("unsupported key type %s", sshkey_type(k));
+@@ -375,14 +373,14 @@ do_convert_to_pem(struct sshkey *k)
  {
  	switch (sshkey_type_plain(k->type)) {
  	case KEY_RSA:
@@ -46,15 +31,10 @@ index 8396c40..51405d2 100644
 -		    EVP_PKEY_get0_RSA(k->pkey)))
 -			fatal("PEM_write_RSAPublicKey failed");
 +		if (!PEM_ASN1_write((i2d_of_void *) i2d_PublicKey,
-+		    PEM_STRING_RSA_PUBLIC, stdout, k->pkey,
-+		    NULL, NULL, 0, NULL, NULL))
++		     PEM_STRING_RSA_PUBLIC, stdout, k->pkey,
++		     NULL, NULL, 0, NULL, NULL))
 +			fatal("PEM_ASN1_write failed");
  		break;
- #ifdef WITH_DSA
- 	case KEY_DSA:
-@@ -418,9 +418,8 @@ do_convert_to_pem(struct sshkey *k)
- #endif
- #ifdef OPENSSL_HAS_ECC
  	case KEY_ECDSA:
 -		if (!PEM_write_EC_PUBKEY(stdout,
 -		    EVP_PKEY_get0_EC_KEY(k->pkey)))
@@ -62,9 +42,9 @@ index 8396c40..51405d2 100644
 +		if (!PEM_write_PUBKEY(stdout, k->pkey))
 +			fatal("PEM_write_PUBKEY failed");
  		break;
- #endif
  	default:
-@@ -498,7 +497,7 @@ do_convert_private_ssh2(struct sshbuf *b)
+ 		fatal_f("unsupported key type %s", sshkey_type(k));
+@@ -489,7 +487,7 @@ do_convert_private_ssh2(struct sshbuf *b
  	BIGNUM *rsa_n = NULL, *rsa_e = NULL, *rsa_d = NULL;
  	BIGNUM *rsa_p = NULL, *rsa_q = NULL, *rsa_iqmp = NULL;
  	BIGNUM *rsa_dmp1 = NULL, *rsa_dmq1 = NULL;
@@ -73,10 +53,10 @@ index 8396c40..51405d2 100644
  
  	if ((r = sshbuf_get_u32(b, &magic)) != 0)
  		fatal_fr(r, "parse magic");
-@@ -596,22 +595,20 @@ do_convert_private_ssh2(struct sshbuf *b)
- 		if ((r = ssh_rsa_complete_crt_parameters(rsa_d, rsa_p, rsa_q,
+@@ -563,22 +561,20 @@ do_convert_private_ssh2(struct sshbuf *b
  		    rsa_iqmp, &rsa_dmp1, &rsa_dmq1)) != 0)
  			fatal_fr(r, "generate RSA CRT parameters");
+ 		EVP_PKEY_free(key->pkey);
 -		if ((key->pkey = EVP_PKEY_new()) == NULL)
 -			fatal_f("EVP_PKEY_new failed");
 -		if ((rsa = RSA_new()) == NULL)
@@ -110,8 +90,8 @@ index 8396c40..51405d2 100644
  		alg = "rsa-sha2-256";
  		break;
  	}
-@@ -761,23 +758,26 @@ do_convert_from_pkcs8(struct sshkey **k, int *private)
- 	return;
+@@ -717,23 +713,26 @@ do_convert_from_pkcs8(struct sshkey **k,
+ 	EVP_PKEY_free(pubkey);
  }
  
 +static EVP_PKEY *
@@ -144,9 +124,9 @@ index 8396c40..51405d2 100644
  		fclose(fp);
  		return;
  	}
-@@ -825,15 +825,15 @@ do_convert_from(struct passwd *pw)
- #endif
- #ifdef OPENSSL_HAS_ECC
+@@ -774,14 +773,14 @@ do_convert_from(struct passwd *pw)
+ 	} else {
+ 		switch (k->type) {
  		case KEY_ECDSA:
 -			ok = PEM_write_ECPrivateKey(stdout,
 -			    EVP_PKEY_get0_EC_KEY(k->pkey), NULL, NULL, 0,
@@ -155,7 +135,6 @@ index 8396c40..51405d2 100644
 +			    PEM_STRING_ECPRIVATEKEY, stdout, k->pkey,
 +			    NULL, NULL, 0, NULL, NULL);
  			break;
- #endif
  		case KEY_RSA:
 -			ok = PEM_write_RSAPrivateKey(stdout,
 -			    EVP_PKEY_get0_RSA(k->pkey), NULL, NULL, 0,

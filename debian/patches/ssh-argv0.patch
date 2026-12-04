@@ -1,4 +1,4 @@
-From 415dea4eae964c38608df1c06e4ad3a6a5f746e0 Mon Sep 17 00:00:00 2001
+From eb6c21c09b403fabeb2666abcd0e7f0e9e5de422 Mon Sep 17 00:00:00 2001
 From: Colin Watson <cjwatson@debian.org>
 Date: Sun, 9 Feb 2014 16:10:10 +0000
 Subject: ssh(1): Refer to ssh-argv0(1)
@@ -18,10 +18,10 @@ Patch-Name: ssh-argv0.patch
  1 file changed, 1 insertion(+)
 
 diff --git a/ssh.1 b/ssh.1
-index 62bb40a50..3d849f02c 100644
+index e33282255..dfe5890c6 100644
 --- a/ssh.1
 +++ b/ssh.1
-@@ -1678,6 +1678,7 @@ if an error occurred.
+@@ -1586,6 +1586,7 @@ if an error occurred.
  .Xr sftp 1 ,
  .Xr ssh-add 1 ,
  .Xr ssh-agent 1 ,

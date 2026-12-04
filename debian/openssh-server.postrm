@@ -1,6 +1,11 @@
 #!/bin/sh
 set -e
 
+if [ -e /usr/lib/tmpfiles.d/openssh-server-gssapi.conf ]; then
+	echo "openssh-server-gssapi is installed; doing nothing."
+	exit 0
+fi
+
 #DEBHELPER#
 
 case $1 in
@@ -14,6 +19,7 @@ case $1 in
 		rm -f /etc/ssh/ssh_host_dsa_key /etc/ssh/ssh_host_dsa_key.pub
 		rm -f /etc/ssh/ssh_host_ecdsa_key /etc/ssh/ssh_host_ecdsa_key.pub
 		rm -f /etc/ssh/ssh_host_ed25519_key /etc/ssh/ssh_host_ed25519_key.pub
+		rm -f /etc/ssh/ssh_host_mldsa44_ed25519_key /etc/ssh/ssh_host_mldsa44_ed25519_key.pub
 		for ext in .ucf-new .ucf-old .ucf-dist ""; do
 			rm -f "/etc/ssh/sshd_config$ext"
 		done
@@ -25,10 +31,6 @@ case $1 in
 		fi
 		rm -f /etc/ssh/sshd_not_to_be_run
 		[ ! -d /etc/ssh ] || rmdir --ignore-fail-on-non-empty /etc/ssh
-
-		if command -v deluser >/dev/null 2>&1; then
-			deluser --quiet sshd > /dev/null || true
-		fi
 		;;
 esac
 

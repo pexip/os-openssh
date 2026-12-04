@@ -1,4 +1,4 @@
-From 7d939cbba308f7fd89681e80a2fdf3a0fdbd1615 Mon Sep 17 00:00:00 2001
+From b7ca8f145790b54f0d79feb00df2f027e4a8961d Mon Sep 17 00:00:00 2001
 From: Scott Moser <smoser@ubuntu.com>
 Date: Sun, 9 Feb 2014 16:10:03 +0000
 Subject: Mention ssh-keygen in ssh fingerprint changed warning
@@ -14,10 +14,10 @@ Patch-Name: mention-ssh-keygen-on-keychange.patch
  1 file changed, 8 insertions(+), 1 deletion(-)
 
 diff --git a/sshconnect.c b/sshconnect.c
-index 43b75dcf7..54de157db 100644
+index 804616437..2dd4a2903 100644
 --- a/sshconnect.c
 +++ b/sshconnect.c
-@@ -1307,9 +1307,13 @@ check_host_key(char *hostname, const struct ssh_conn_info *cinfo,
+@@ -1334,9 +1334,13 @@ check_host_key(char *hostname, const struct ssh_conn_info *cinfo,
  			error("%s. This could either mean that", key_msg);
  			error("DNS SPOOFING is happening or the IP address for the host");
  			error("and its host key have changed at the same time.");
@@ -32,7 +32,7 @@ index 43b75dcf7..54de157db 100644
  		}
  		/* The host key has changed. */
  		warn_changed_key(host_key);
-@@ -1321,6 +1325,9 @@ check_host_key(char *hostname, const struct ssh_conn_info *cinfo,
+@@ -1348,6 +1352,9 @@ check_host_key(char *hostname, const struct ssh_conn_info *cinfo,
  		error("Offending %s key in %s:%lu",
  		    sshkey_type(host_found->key),
  		    host_found->file, host_found->line);

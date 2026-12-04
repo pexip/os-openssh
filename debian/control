@@ -6,48 +6,60 @@ Build-Depends:
  debhelper (>= 13.1~),
  debhelper-compat (= 13),
  dh-exec,
+ dh-runit (>= 2.8.8),
+ dh-sequence-installsysusers,
  libaudit-dev [linux-any],
+ libcrypt-dev,
  libedit-dev,
  libfido2-dev (>= 1.5.0) [linux-any],
  libgtk-3-dev <!pkg.openssh.nognome>,
- libkrb5-dev | heimdal-dev,
  libpam0g-dev | libpam-dev,
- libselinux1-dev [linux-any],
- libssl-dev (>= 3),
+ libselinux-dev [linux-any],
+ libssl-dev (>= 1.1.1),
  libwrap0-dev | libwrap-dev,
  libwtmpdb-dev,
  pkgconf,
  zlib1g-dev,
-Standards-Version: 4.6.2
+Standards-Version: 4.7.4
 XSBC-Pexip-Original-Maintainer: Debian OpenSSH Maintainers <debian-ssh@lists.debian.org>
 XSBC-Pexip-Original-Uploaders:
+Uploaders:
  Colin Watson <cjwatson@debian.org>,
  Matthew Vernon <matthew@debian.org>,
-XS-Pexip-Upstream: http://deb.debian.org/debian/ trixie
+XS-Pexip-Upstream: http://deb.debian.org/debian/ trixie-backports
 Homepage: https://www.openssh.com/
 Vcs-Git: https://salsa.debian.org/ssh-team/openssh.git
 Vcs-Browser: https://salsa.debian.org/ssh-team/openssh
-Rules-Requires-Root: no
 X-Style: black
+
+Package: openssh-common
+Architecture: any
+Depends:
+ ${misc:Depends},
+ ${shlibs:Depends},
+Breaks:
+ openssh-client (<< 1:10.3p1-6~),
+Replaces:
+ openssh-client (<< 1:10.3p1-6~),
+Multi-Arch: foreign
+Description: common files for OpenSSH
+ This package provides common files shared among all OpenSSH packages,
+ including documentation and the ssh-keygen utility.
 
 Package: openssh-client
 Architecture: any
 Depends:
- adduser,
- init-system-helpers (>= 1.66~),
- passwd,
  ${misc:Depends},
  ${shlibs:Depends},
 Recommends:
  xauth,
 Conflicts:
- sftp,
+ openssh-server (<< 1:10.3p1-6~),
 Breaks:
  openssh-sk-helper,
 Replaces:
  openssh-sk-helper,
  ssh,
- ssh-krb5,
 Suggests:
  keychain,
  libpam-ssh,
@@ -71,40 +83,10 @@ Description: secure shell (SSH) client, for secure access to remote machines
  .
  This package provides the ssh, scp and sftp clients, the ssh-agent
  and ssh-add programs to make public key authentication more convenient,
- and the ssh-keygen, ssh-keyscan, ssh-copy-id and ssh-argv0 utilities.
+ and the ssh-keyscan, ssh-copy-id and ssh-argv0 utilities.
  .
  In some countries it may be illegal to use any encryption at all
  without a special permit.
- .
- ssh replaces the insecure rsh, rcp and rlogin programs, which are
- obsolete for most purposes.
-
-Package: openssh-client-gssapi
-Priority: optional
-Architecture: all
-Depends:
- openssh-client (>= ${binary:Version}),
- ${misc:Depends},
-Multi-Arch: foreign
-Description: secure shell (SSH) client, with GSS-API support
- This is the portable version of OpenSSH, a free implementation of
- the Secure Shell protocol as specified by the IETF secsh working
- group.
- .
- Ssh (Secure Shell) is a program for logging into a remote machine
- and for executing commands on a remote machine.
- It provides secure encrypted communications between two untrusted
- hosts over an insecure network. X11 connections and arbitrary TCP/IP
- ports can also be forwarded over the secure channel.
- It can be used to provide applications with a secure communication
- channel.
- .
- This package provides versions of the ssh client and related programs
- built with support for GSS-API authentication and key exchange, which
- can be used with systems such as Kerberos.
- It is currently an empty package depending on openssh-client, but
- future releases will remove GSS-API support from openssh-client, so
- users who need it should install this package.
 
 Package: openssh-server
 Priority: optional
@@ -114,8 +96,7 @@ Pre-Depends:
 Depends:
  libpam-modules,
  libpam-runtime,
- lsb-base,
- openssh-client (= ${binary:Version}),
+ openssh-common (= ${binary:Version}),
  openssh-sftp-server,
  procps,
  ucf,
@@ -124,16 +105,11 @@ Depends:
 Recommends:
  default-logind | logind | libpam-systemd,
  ncurses-term,
+ passwd,
  xauth,
  ${openssh-server:Recommends},
-Conflicts:
- sftp,
- ssh-socks,
- ssh2,
 Replaces:
- openssh-client (<< 1:8.3p1-1pexip1),
  ssh,
- ssh-krb5,
 Breaks:
  ${runit:Breaks},
  openssh-client (<< 1:8.3p1-1pexip1)
@@ -162,37 +138,6 @@ Description: secure shell (SSH) server, for secure access from remote machines
  .
  In some countries it may be illegal to use any encryption at all
  without a special permit.
- .
- sshd replaces the insecure rshd program, which is obsolete for most
- purposes.
-
-Package: openssh-server-gssapi
-Priority: optional
-Architecture: all
-Depends:
- openssh-client-gssapi (>= ${binary:Version}),
- openssh-server (>= ${binary:Version}),
- ${misc:Depends},
-Multi-Arch: foreign
-Description: secure shell (SSH) server, with GSS-API key exchange
- This is the portable version of OpenSSH, a free implementation of
- the Secure Shell protocol as specified by the IETF secsh working
- group.
- .
- Ssh (Secure Shell) is a program for logging into a remote machine
- and for executing commands on a remote machine.
- It provides secure encrypted communications between two untrusted
- hosts over an insecure network. X11 connections and arbitrary TCP/IP
- ports can also be forwarded over the secure channel.
- It can be used to provide applications with a secure communication
- channel.
- .
- This package provides a version of the sshd server built with support
- for GSS-API authentication and key exchange, which can be used with
- systems such as Kerberos.
- It is currently an empty package depending on openssh-server, but
- future releases will remove GSS-API support from openssh-server, so
- users who need it should install this package.
 
 Package: openssh-sftp-server
 Priority: optional
@@ -239,9 +184,7 @@ Package: openssh-tests
 Priority: optional
 Architecture: any
 Depends:
- openssh-client (= ${binary:Version}),
- openssh-server (= ${binary:Version}),
- openssh-sftp-server (= ${binary:Version}),
+ openssh-common (= ${binary:Version}),
  openssl,
  putty-tools (>= 0.67-2),
  python3-twisted,
@@ -255,7 +198,7 @@ Description: OpenSSH regression tests
 
 Package: ssh
 Priority: optional
-Architecture: all
+Architecture: any
 Depends:
  openssh-client (>= ${binary:Version}),
  openssh-server (>= ${binary:Version}),

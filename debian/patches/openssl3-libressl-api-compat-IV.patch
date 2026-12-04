@@ -2,10 +2,8 @@ Replace use of old APIs which are deprecated in OpenSSL 3
 
 This patch updates the LibreSSL API compatibility layer.
 
-diff --git a/openbsd-compat/libressl-api-compat.c b/openbsd-compat/libressl-api-compat.c
-index 59be173..88825a3 100644
---- a/openbsd-compat/libressl-api-compat.c
-+++ b/openbsd-compat/libressl-api-compat.c
+--- openssh.orig/openbsd-compat/libressl-api-compat.c
++++ openssh/openbsd-compat/libressl-api-compat.c
 @@ -26,6 +26,7 @@
  #include <openssl/evp.h>
  
@@ -14,7 +12,7 @@ index 59be173..88825a3 100644
  int
  EVP_CIPHER_CTX_get_iv(const EVP_CIPHER_CTX *ctx, unsigned char *iv, size_t len)
  {
-@@ -52,6 +53,7 @@ EVP_CIPHER_CTX_get_iv(const EVP_CIPHER_CTX *ctx, unsigned char *iv, size_t len)
+@@ -52,6 +53,7 @@ EVP_CIPHER_CTX_get_iv(const EVP_CIPHER_C
  	}
  	return 1;
  }
@@ -22,7 +20,7 @@ index 59be173..88825a3 100644
  #endif /* HAVE_EVP_CIPHER_CTX_GET_IV */
  
  #ifndef HAVE_EVP_CIPHER_CTX_SET_IV
-@@ -73,11 +75,13 @@ EVP_CIPHER_CTX_set_iv(EVP_CIPHER_CTX *ctx, const unsigned char *iv, size_t len)
+@@ -73,11 +75,13 @@ EVP_CIPHER_CTX_set_iv(EVP_CIPHER_CTX *ct
  	if (len != 0) {
  		if (iv == NULL)
  			return 0;

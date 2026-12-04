@@ -1,31 +1,27 @@
 Implement FIPS support for OpenSSH.
 
-Index: os-openssh/Makefile.in
-===================================================================
---- os-openssh.orig/Makefile.in
-+++ os-openssh/Makefile.in
-@@ -116,7 +116,7 @@ LIBSSH_OBJS=${LIBOPENSSH_OBJS} \
- 	kexgexc.o kexgexs.o \
+--- openssh.orig/Makefile.in
++++ openssh/Makefile.in
+@@ -108,7 +108,7 @@ LIBSSH_OBJS=${LIBOPENSSH_OBJS} \
+ 	kexgexc.o kexgexs.o kexmlkem768ecdh.o \
  	kexsntrup761x25519.o kexmlkem768x25519.o sntrup761.o kexgen.o \
  	sftp-realpath.o platform-pledge.o platform-tracing.o platform-misc.o \
--	sshbuf-io.o
-+	sshbuf-io.o fips.o
+-	sshbuf-io.o misc-agent.o ssherr-libcrypto.o
++	sshbuf-io.o misc-agent.o ssherr-libcrypto.o fips.o
  
- SKOBJS=	ssh-sk-client.o
+ P11OBJS= ssh-pkcs11-client.o
  
-Index: os-openssh/cipher.c
-===================================================================
---- os-openssh.orig/cipher.c
-+++ os-openssh/cipher.c
-@@ -48,6 +48,7 @@
+--- openssh.orig/cipher.c
++++ openssh/cipher.c
+@@ -47,6 +47,7 @@
+ #include "misc.h"
  #include "sshbuf.h"
  #include "ssherr.h"
- #include "digest.h"
 +#include "fips.h"
  
  #include "openbsd-compat/openssl-compat.h"
  
-@@ -110,8 +111,34 @@ static const struct sshcipher ciphers[]
+@@ -109,8 +110,34 @@ static const struct sshcipher ciphers[]
  	{ NULL,			0, 0, 0, 0, 0, NULL }
  };
  
@@ -60,16 +56,16 @@ Index: os-openssh/cipher.c
  /* Returns a comma-separated list of supported ciphers. */
  char *
  cipher_alg_list(char sep, int auth_only)
-@@ -120,7 +147,7 @@ cipher_alg_list(char sep, int auth_only)
- 	size_t nlen, rlen = 0;
+@@ -119,7 +146,7 @@ cipher_alg_list(char sep, int auth_only)
  	const struct sshcipher *c;
+ 	char sep_str[2] = {sep, '\0'};
  
 -	for (c = ciphers; c->name != NULL; c++) {
 +	for (c = fips_select_ciphers(); c->name != NULL; c++) {
  		if ((c->flags & CFLAG_INTERNAL) != 0)
  			continue;
  		if (auth_only && c->auth_len == 0)
-@@ -203,7 +230,7 @@ const struct sshcipher *
+@@ -199,7 +226,7 @@ const struct sshcipher *
  cipher_by_name(const char *name)
  {
  	const struct sshcipher *c;
@@ -78,10 +74,8 @@ Index: os-openssh/cipher.c
  		if (strcmp(c->name, name) == 0)
  			return c;
  	return NULL;
-Index: os-openssh/fips.c
-===================================================================
 --- /dev/null
-+++ os-openssh/fips.c
++++ openssh/fips.c
 @@ -0,0 +1,46 @@
 +/*
 + * Copyright (c) 2012 Petr Cerny.  All rights reserved.
@@ -129,10 +123,8 @@ Index: os-openssh/fips.c
 +	}
 +	return fips_state;
 +}
-Index: os-openssh/fips.h
-===================================================================
 --- /dev/null
-+++ os-openssh/fips.h
++++ openssh/fips.h
 @@ -0,0 +1,30 @@
 +/*
 + * Copyright (c) 2012 Petr Cerny.  All rights reserved.
@@ -164,43 +156,41 @@ Index: os-openssh/fips.h
 +
 +#endif
 +
-Index: os-openssh/kex-names.c
-===================================================================
---- os-openssh.orig/kex-names.c
-+++ os-openssh/kex-names.c
-@@ -44,6 +44,7 @@
+--- openssh.orig/kex-names.c
++++ openssh/kex-names.c
+@@ -42,6 +42,7 @@
+ #include "misc.h"
  
  #include "ssherr.h"
- #include "xmalloc.h"
 +#include "fips.h"
  
  struct kexalg {
  	char *name;
-@@ -90,6 +91,39 @@ static const struct kexalg kexalgs[] = {
- 	{ NULL, 0, -1, -1},
+@@ -87,6 +88,39 @@ static const struct kexalg kexalgs[] = {
+ 	{ NULL, 0, -1, -1, 0 },
  };
  
 +static const struct kexalg kexalgs_fips140_2[] = {
-+	{ KEX_DH1, KEX_DH_GRP1_SHA1, 0, SSH_DIGEST_SHA1 },
-+	{ KEX_DH14_SHA1, KEX_DH_GRP14_SHA1, 0, SSH_DIGEST_SHA1 },
-+	{ KEX_DH14_SHA256, KEX_DH_GRP14_SHA256, 0, SSH_DIGEST_SHA256 },
-+	{ KEX_DH16_SHA512, KEX_DH_GRP16_SHA512, 0, SSH_DIGEST_SHA512 },
-+	{ KEX_DH18_SHA512, KEX_DH_GRP18_SHA512, 0, SSH_DIGEST_SHA512 },
-+	{ KEX_DHGEX_SHA1, KEX_DH_GEX_SHA1, 0, SSH_DIGEST_SHA1 },
++	{ KEX_DH1, KEX_DH_GRP1_SHA1, 0, SSH_DIGEST_SHA1, 0 },
++	{ KEX_DH14_SHA1, KEX_DH_GRP14_SHA1, 0, SSH_DIGEST_SHA1, 0 },
++	{ KEX_DH14_SHA256, KEX_DH_GRP14_SHA256, 0, SSH_DIGEST_SHA256, 0 },
++	{ KEX_DH16_SHA512, KEX_DH_GRP16_SHA512, 0, SSH_DIGEST_SHA512, 0 },
++	{ KEX_DH18_SHA512, KEX_DH_GRP18_SHA512, 0, SSH_DIGEST_SHA512, 0 },
++	{ KEX_DHGEX_SHA1, KEX_DH_GEX_SHA1, 0, SSH_DIGEST_SHA1, 0 },
 +#ifdef HAVE_EVP_SHA256
-+	{ KEX_DHGEX_SHA256, KEX_DH_GEX_SHA256, 0, SSH_DIGEST_SHA256 },
++	{ KEX_DHGEX_SHA256, KEX_DH_GEX_SHA256, 0, SSH_DIGEST_SHA256, 0 },
 +#endif
 +#ifdef OPENSSL_HAS_ECC
 +	{ KEX_ECDH_SHA2_NISTP256, KEX_ECDH_SHA2,
-+	    NID_X9_62_prime256v1, SSH_DIGEST_SHA256 },
++	    NID_X9_62_prime256v1, SSH_DIGEST_SHA256, 0 },
 +	{ KEX_ECDH_SHA2_NISTP384, KEX_ECDH_SHA2, NID_secp384r1,
-+	    SSH_DIGEST_SHA384 },
++	    SSH_DIGEST_SHA384, 0 },
 +# ifdef OPENSSL_HAS_NISTP521
 +	{ KEX_ECDH_SHA2_NISTP521, KEX_ECDH_SHA2, NID_secp521r1,
-+	    SSH_DIGEST_SHA512 },
++	    SSH_DIGEST_SHA512, 0 },
 +# endif
 +#endif
-+	{ NULL, 0, -1, -1},
++	{ NULL, 0, -1, -1, 0},
 +};
 +
 +static const struct kexalg *
@@ -216,16 +206,16 @@ Index: os-openssh/kex-names.c
  char *
  kex_alg_list(char sep)
  {
-@@ -97,7 +131,7 @@ kex_alg_list(char sep)
- 	size_t nlen, rlen = 0;
+@@ -94,7 +128,7 @@ kex_alg_list(char sep)
  	const struct kexalg *k;
+ 	char sep_str[2] = {sep, '\0'};
  
--	for (k = kexalgs; k->name != NULL; k++) {
-+	for (k = fips_select_kexalgs(); k->name != NULL; k++) {
- 		if (ret != NULL)
- 			ret[rlen++] = sep;
- 		nlen = strlen(k->name);
-@@ -117,7 +151,7 @@ kex_alg_by_name(const char *name)
+-	for (k = kexalgs; k->name != NULL; k++)
++	for (k = fips_select_kexalgs(); k->name != NULL; k++)
+ 		xextendf(&ret, sep_str, "%s", k->name);
+ 
+ 	return ret;
+@@ -105,7 +139,7 @@ kex_alg_by_name(const char *name)
  {
  	const struct kexalg *k;
  
@@ -234,10 +224,8 @@ Index: os-openssh/kex-names.c
  		if (strcmp(k->name, name) == 0)
  			return k;
  	}
-Index: os-openssh/mac.c
-===================================================================
---- os-openssh.orig/mac.c
-+++ os-openssh/mac.c
+--- openssh.orig/mac.c
++++ openssh/mac.c
 @@ -38,6 +38,7 @@
  #include "misc.h"
  #include "ssherr.h"
@@ -274,15 +262,15 @@ Index: os-openssh/mac.c
  char *
  mac_alg_list(char sep)
 @@ -87,7 +108,7 @@ mac_alg_list(char sep)
- 	size_t nlen, rlen = 0;
  	const struct macalg *m;
+ 	char sep_str[2] = {sep, '\0'};
  
--	for (m = macs; m->name != NULL; m++) {
-+	for (m = fips_select_macs(); m->name != NULL; m++) {
- 		if (ret != NULL)
- 			ret[rlen++] = sep;
- 		nlen = strlen(m->name);
-@@ -126,7 +147,7 @@ mac_setup(struct sshmac *mac, char *name
+-	for (m = macs; m->name != NULL; m++)
++	for (m = fips_select_macs(); m->name != NULL; m++)
+ 		xextendf(&ret, sep_str, "%s", m->name);
+ 
+ 	return ret;
+@@ -117,7 +138,7 @@ mac_setup(struct sshmac *mac, char *name
  {
  	const struct macalg *m;
  
@@ -291,10 +279,8 @@ Index: os-openssh/mac.c
  		if (strcmp(name, m->name) != 0)
  			continue;
  		if (mac != NULL)
-Index: os-openssh/myproposal.h
-===================================================================
---- os-openssh.orig/myproposal.h
-+++ os-openssh/myproposal.h
+--- openssh.orig/myproposal.h
++++ openssh/myproposal.h
 @@ -40,6 +40,17 @@
  	"diffie-hellman-group18-sha512," \
  	"diffie-hellman-group14-sha256"
@@ -313,9 +299,9 @@ Index: os-openssh/myproposal.h
  #define	KEX_DEFAULT_PK_ALG	\
  	"ssh-ed25519-cert-v01@openssh.com," \
  	"ecdsa-sha2-nistp256-cert-v01@openssh.com," \
-@@ -58,6 +69,20 @@
- 	"rsa-sha2-512," \
- 	"rsa-sha2-256"
+@@ -62,6 +73,20 @@
+ 	"rsa-sha2-256," \
+ 	"ssh-mldsa44-ed25519"
  
 +#define	KEX_FIPS_140_2_PK_ALG      \
 +	"ecdsa-sha2-nistp256-cert-v01@openssh.com," \
@@ -334,7 +320,7 @@ Index: os-openssh/myproposal.h
  #define	KEX_SERVER_ENCRYPT \
  	"chacha20-poly1305@openssh.com," \
  	"aes128-gcm@openssh.com,aes256-gcm@openssh.com," \
-@@ -65,6 +90,12 @@
+@@ -69,6 +94,12 @@
  
  #define KEX_CLIENT_ENCRYPT KEX_SERVER_ENCRYPT
  
@@ -347,7 +333,7 @@ Index: os-openssh/myproposal.h
  #define	KEX_SERVER_MAC \
  	"umac-64-etm@openssh.com," \
  	"umac-128-etm@openssh.com," \
-@@ -79,6 +110,16 @@
+@@ -83,6 +114,16 @@
  
  #define KEX_CLIENT_MAC KEX_SERVER_MAC
  
@@ -364,26 +350,24 @@ Index: os-openssh/myproposal.h
  /* Not a KEX value, but here so all the algorithm defaults are together */
  #define	SSH_ALLOWED_CA_SIGALGS	\
  	"ssh-ed25519," \
-@@ -89,6 +130,14 @@
- 	"sk-ecdsa-sha2-nistp256@openssh.com," \
- 	"rsa-sha2-512," \
- 	"rsa-sha2-256"
-+
-+#define	SSH_FIPS_140_2_ALLOWED_CA_SIGALGS	\
+@@ -96,6 +137,14 @@
+ 	"rsa-sha2-256," \
+ 	"ssh-mldsa44-ed25519"
+ 
++#define	SSH_FIPS_140_2_ALLOWED_CA_SIGALGS   \
 +	"ecdsa-sha2-nistp256," \
 +	"ecdsa-sha2-nistp384," \
 +	"ecdsa-sha2-nistp521," \
 +	"sk-ecdsa-sha2-nistp256@openssh.com," \
 +	"rsa-sha2-512," \
 +	"rsa-sha2-256"
- 
++
  #define	KEX_DEFAULT_COMP	"none,zlib@openssh.com"
  #define	KEX_DEFAULT_LANG	""
-Index: os-openssh/openbsd-compat/arc4random.c
-===================================================================
---- os-openssh.orig/openbsd-compat/arc4random.c
-+++ os-openssh/openbsd-compat/arc4random.c
-@@ -205,13 +205,35 @@ _rs_random_u32(uint32_t *val)
+ 
+--- openssh.orig/openbsd-compat/arc4random.c
++++ openssh/openbsd-compat/arc4random.c
+@@ -203,13 +203,35 @@ _rs_random_u32(uint32_t *val)
  	rs->rs_have -= sizeof(*val);
  }
  
@@ -420,7 +404,7 @@ Index: os-openssh/openbsd-compat/arc4random.c
  	_ARC4_UNLOCK();
  	return val;
  }
-@@ -226,7 +248,11 @@ void
+@@ -224,7 +246,11 @@ void
  arc4random_buf(void *buf, size_t n)
  {
  	_ARC4_LOCK();
@@ -433,11 +417,9 @@ Index: os-openssh/openbsd-compat/arc4random.c
  	_ARC4_UNLOCK();
  }
  DEF_WEAK(arc4random_buf);
-Index: os-openssh/readconf.c
-===================================================================
---- os-openssh.orig/readconf.c
-+++ os-openssh/readconf.c
-@@ -71,6 +71,7 @@
+--- openssh.orig/readconf.c
++++ openssh/readconf.c
+@@ -57,6 +57,7 @@
  #include "myproposal.h"
  #include "digest.h"
  #include "version.h"
@@ -445,7 +427,7 @@ Index: os-openssh/readconf.c
  
  /* Format of the configuration file:
  
-@@ -2989,11 +2990,19 @@ fill_default_options(Options * options)
+@@ -3057,11 +3058,19 @@ fill_default_options(Options * options)
  	all_key = sshkey_alg_list(0, 0, 1, ',');
  	all_sig = sshkey_alg_list(0, 1, 1, ',');
  	/* remove unsupported algos from default lists */
@@ -470,19 +452,17 @@ Index: os-openssh/readconf.c
  #define ASSEMBLE(what, defaults, all) \
  	do { \
  		if ((r = kex_assemble_names(&options->what, \
-Index: os-openssh/servconf.c
-===================================================================
---- os-openssh.orig/servconf.c
-+++ os-openssh/servconf.c
-@@ -69,6 +69,7 @@
+--- openssh.orig/servconf.c
++++ openssh/servconf.c
+@@ -62,6 +62,7 @@
  #include "myproposal.h"
  #include "digest.h"
  #include "version.h"
 +#include "fips.h"
  
- #if !defined(SSHD_PAM_SERVICE)
- # define SSHD_PAM_SERVICE		"sshd"
-@@ -240,11 +241,19 @@ assemble_algorithms(ServerOptions *o)
+ #define SSHD_CONFIG_BLOB_VERSION	1
+ 
+@@ -215,11 +216,19 @@ assemble_algorithms(ServerOptions *o)
  	all_key = sshkey_alg_list(0, 0, 1, ',');
  	all_sig = sshkey_alg_list(0, 1, 1, ',');
  	/* remove unsupported algos from default lists */
@@ -507,7 +487,7 @@ Index: os-openssh/servconf.c
  #define ASSEMBLE(what, defaults, all) \
  	do { \
  		if ((r = kex_assemble_names(&o->what, defaults, all)) != 0) \
-@@ -2650,6 +2659,9 @@ process_server_config_line_depth(ServerO
+@@ -2541,6 +2550,9 @@ process_server_config_line_depth(ServerO
  		if ((value = ssh_digest_alg_by_name(arg)) == -1)
  			fatal("%.200s line %d: Invalid %s algorithm \"%s\".",
  			    filename, linenum, keyword, arg);
@@ -517,19 +497,17 @@ Index: os-openssh/servconf.c
  		if (*activep)
  			options->fingerprint_hash = value;
  		break;
-Index: os-openssh/sshkey.c
-===================================================================
---- os-openssh.orig/sshkey.c
-+++ os-openssh/sshkey.c
+--- openssh.orig/sshkey.c
++++ openssh/sshkey.c
 @@ -60,6 +60,7 @@
- #include "sshkey.h"
  #include "match.h"
  #include "ssh-sk.h"
+ #include "ssh-pkcs11.h"
 +#include "fips.h"
  
- #ifdef WITH_XMSS
- #include "sshkey-xmss.h"
-@@ -170,14 +171,56 @@ const struct sshkey_impl * const keyimpl
+ #include "openbsd-compat/openssl-compat.h"
+ 
+@@ -151,14 +152,56 @@ const struct sshkey_impl * const keyimpl
  	NULL
  };
  
@@ -589,7 +567,7 @@ Index: os-openssh/sshkey.c
  	}
  	return NULL;
  }
-@@ -186,11 +229,12 @@ static const struct sshkey_impl *
+@@ -167,11 +210,12 @@ static const struct sshkey_impl *
  sshkey_impl_from_type_nid(int type, int nid)
  {
  	int i;
@@ -606,7 +584,7 @@ Index: os-openssh/sshkey.c
  	}
  	return NULL;
  }
-@@ -251,9 +295,10 @@ type_from_name(const char *name, int all
+@@ -232,9 +276,10 @@ type_from_name(const char *name, int all
  {
  	int i;
  	const struct sshkey_impl *impl;
@@ -619,7 +597,7 @@ Index: os-openssh/sshkey.c
  		if (impl->name != NULL && strcmp(name, impl->name) == 0)
  			return impl->type;
  		/* Only allow shortname matches for plain key types */
-@@ -293,13 +338,14 @@ int
+@@ -274,13 +319,14 @@ int
  sshkey_ecdsa_nid_from_name(const char *name)
  {
  	int i;
@@ -639,11 +617,12 @@ Index: os-openssh/sshkey.c
  	}
  	return -1;
  }
-@@ -333,9 +379,10 @@ sshkey_alg_list(int certs_only, int plai
- 	char *tmp, *ret = NULL;
- 	size_t i, nlen, rlen = 0;
+@@ -325,10 +371,11 @@ sshkey_alg_list(int certs_only, int plai
+ 	char *ret = NULL;
+ 	size_t i;
  	const struct sshkey_impl *impl;
 +	const struct sshkey_impl * const *impls = fips_select_keyimpls();
+ 	char sep_str[2] = {sep, '\0'};
  
 -	for (i = 0; keyimpls[i] != NULL; i++) {
 -		impl = keyimpls[i];
@@ -652,7 +631,7 @@ Index: os-openssh/sshkey.c
  		if (impl->name == NULL)
  			continue;
  		if (!include_sigonly && impl->sigonly)
-@@ -377,11 +424,12 @@ sshkey_names_valid2(const char *names, i
+@@ -361,11 +408,12 @@ sshkey_names_valid2(const char *names, i
  				 * If any has a positive or negative match then
  				 * the component is accepted.
  				 */
@@ -668,7 +647,7 @@ Index: os-openssh/sshkey.c
  						break;
  					}
  				}
-@@ -1291,9 +1339,10 @@ peek_type_nid(const char *s, size_t l, i
+@@ -1279,9 +1327,10 @@ peek_type_nid(const char *s, size_t l, i
  {
  	const struct sshkey_impl *impl;
  	int i;
@@ -681,7 +660,7 @@ Index: os-openssh/sshkey.c
  		if (impl->name == NULL || strlen(impl->name) != l)
  			continue;
  		if (memcmp(s, impl->name, l) == 0) {
-@@ -2161,9 +2210,10 @@ sshkey_sigalg_by_name(const char *name)
+@@ -2180,9 +2229,10 @@ sshkey_sigalg_by_name(const char *name)
  {
  	const struct sshkey_impl *impl;
  	int i;
@@ -694,18 +673,19 @@ Index: os-openssh/sshkey.c
  		if (strcmp(impl->name, name) != 0)
  			continue;
  		if (impl->sigalg != NULL)
-@@ -3450,6 +3500,10 @@ sshkey_private_to_fileblob(struct sshkey
- #ifdef WITH_OPENSSL
+@@ -3464,6 +3514,11 @@ sshkey_private_to_fileblob(struct sshkey
  	case KEY_ECDSA_SK:
  #endif /* WITH_OPENSSL */
+ 	case KEY_MLDSA44_ED25519:
 +		if (fips_mode() && key->type != KEY_ECDSA_SK) {
-+			/* ED25519 not supported in FIPS mode */
++		/* ED25519 not supported in FIPS mode */
++		/* TODO: Update for MLDSA44_ED25519 in FIPS-140-3 WHEN APPROPRIATE */
 +			return SSH_ERR_KEY_TYPE_UNKNOWN;
 +		}
  		return sshkey_private_to_blob2(key, blob, passphrase,
  		    comment, openssh_format_cipher, openssh_format_rounds);
  	default:
-@@ -3457,6 +3511,8 @@ sshkey_private_to_fileblob(struct sshkey
+@@ -3471,6 +3526,8 @@ sshkey_private_to_fileblob(struct sshkey
  	}
  
  #ifdef WITH_OPENSSL
@@ -714,28 +694,3 @@ Index: os-openssh/sshkey.c
  	switch (format) {
  	case SSHKEY_PRIVATE_OPENSSH:
  		return sshkey_private_to_blob2(key, blob, passphrase,
-@@ -3737,13 +3793,22 @@ sshkey_parse_private_fileblob_type(struc
- 		*commentp = NULL;
- 
- 	switch (type) {
-+ 	case KEY_ED25519:
- 	case KEY_XMSS:
-+		if (fips_mode()) {
-+			/* ED25519 keys unavailable in FIPS mode */
-+			return SSH_ERR_INVALID_FORMAT;
-+		}
- 		/* No fallback for new-format-only keys */
- 		return sshkey_parse_private2(blob, type, passphrase,
- 		    keyp, commentp);
- 	default:
--		r = sshkey_parse_private2(blob, type, passphrase, keyp,
--		    commentp);
-+		if (!fips_mode()) {
-+			r = sshkey_parse_private2(blob, type, passphrase, keyp,
-+			    commentp);
-+		} else {
-+			r = SSH_ERR_INVALID_FORMAT; /* to force fallback below */
-+		}
- 		/* Only fallback to PEM parser if a format error occurred. */
- 		if (r != SSH_ERR_INVALID_FORMAT)
- 			return r;

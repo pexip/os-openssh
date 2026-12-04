@@ -1,4 +1,4 @@
-From 3b1b1445b4963871731f94d473ad039585f7c134 Mon Sep 17 00:00:00 2001
+From 83e3d0a02a494a5cc9a832fdecc70604ceae4603 Mon Sep 17 00:00:00 2001
 From: Colin Watson <cjwatson@debian.org>
 Date: Sun, 5 Mar 2017 02:02:11 +0000
 Subject: Restore reading authorized_keys2 by default
@@ -18,10 +18,10 @@ Patch-Name: restore-authorized_keys2.patch
  1 file changed, 2 insertions(+), 3 deletions(-)
 
 diff --git a/sshd_config b/sshd_config
-index 01e8d9098..481dc4137 100644
+index 5d35a5b78..8634b8d93 100644
 --- a/sshd_config
 +++ b/sshd_config
-@@ -38,9 +38,8 @@ Include /etc/ssh/sshd_config.d/*.conf
+@@ -39,9 +39,8 @@ Include /etc/ssh/sshd_config.d/*.conf
  
  #PubkeyAuthentication yes
  

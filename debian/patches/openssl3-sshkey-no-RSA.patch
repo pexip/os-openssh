@@ -2,11 +2,9 @@ Replace use of old APIs which are deprecated in OpenSSL 3
 
 This patch updates the sshkey utility to avoid using deprecated RSA_ routines.
 
-diff --git a/sshkey.c b/sshkey.c
-index 1db8378..b2326a7 100644
---- a/sshkey.c
-+++ b/sshkey.c
-@@ -3542,7 +3542,9 @@ sshkey_parse_private_pem_fileblob(struct sshbuf *blob, int type,
+--- openssh.orig/sshkey.c
++++ openssh/sshkey.c
+@@ -3540,7 +3540,9 @@ sshkey_parse_private_pem_fileblob(struct
  	struct sshkey *prv = NULL;
  	BIO *bio = NULL;
  	int r;
@@ -16,7 +14,7 @@ index 1db8378..b2326a7 100644
  	EC_KEY *ecdsa = NULL;
  
  	if (keyp != NULL)
-@@ -3577,19 +3579,23 @@ sshkey_parse_private_pem_fileblob(struct sshbuf *blob, int type,
+@@ -3575,19 +3577,23 @@ sshkey_parse_private_pem_fileblob(struct
  			r = SSH_ERR_ALLOC_FAIL;
  			goto out;
  		}
@@ -44,13 +42,13 @@ index 1db8378..b2326a7 100644
  		EVP_PKEY_up_ref(pk);
  		prv->pkey = pk;
  		if ((r = sshkey_check_rsa_length(prv, 0)) != 0)
-@@ -3683,7 +3689,9 @@ sshkey_parse_private_pem_fileblob(struct sshbuf *blob, int type,
+@@ -3666,7 +3672,9 @@ sshkey_parse_private_pem_fileblob(struct
   out:
  	BIO_free(bio);
  	EVP_PKEY_free(pk);
 +#if OPENSSL_VERSION_NUMBER < 0x30000000L
  	RSA_free(rsa);
 +#endif
- #ifdef OPENSSL_HAS_ECC
  	EC_KEY_free(ecdsa);
- #endif
+ 	sshkey_free(prv);
+ 	return r;

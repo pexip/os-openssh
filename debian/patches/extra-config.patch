@@ -1,15 +1,11 @@
 Update default SSHD config to match Pexip requirements
 
-Index: os-openssh/ssh_config
-===================================================================
---- os-openssh.orig/ssh_config
-+++ os-openssh/ssh_config
-@@ -49,4 +49,9 @@ Host *
+--- openssh.orig/ssh_config
++++ openssh/ssh_config
+@@ -48,3 +48,8 @@ Host *
  #   UserKnownHostsFile ~/.ssh/known_hosts.d/%k
      SendEnv LANG LC_* COLORTERM NO_COLOR
      HashKnownHosts yes
--    GSSAPIAuthentication yes
-+    GSSAPIAuthentication no
 +    Tunnel no
 +    ForwardX11 no
 +    GatewayPorts no
