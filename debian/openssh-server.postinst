@@ -129,16 +129,6 @@ ChallengeResponseAuthentication no
 # Change to no to disable tunnelled clear text passwords
 #PasswordAuthentication yes
 
-# Kerberos options
-KerberosAuthentication no
-#KerberosGetAFSToken no
-#KerberosOrLocalPasswd yes
-#KerberosTicketCleanup yes
-
-# GSSAPI options
-GSSAPIAuthentication no
-#GSSAPICleanupCredentials yes
-
 X11Forwarding no
 X11DisplayOffset 10
 PrintMotd no
