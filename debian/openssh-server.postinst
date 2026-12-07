@@ -61,9 +61,9 @@ create_keys() {
 	if [ ! -e /etc/fips/enabled ]; then
 		create_key "Creating SSH2 ED25519 key; this may take some time ..." \
 			"$hostkeys" /etc/ssh/ssh_host_ed25519_key -t ed25519
+		create_key "Creating SSH2 MLDSA44-ED25519 key; this may take some time ..." \
+			"$hostkeys" /etc/ssh/ssh_host_mldsa44_ed25519_key -t mldsa44-ed25519
 	fi
-	create_key "Creating SSH2 MLDSA44-ED25519 key; this may take some time ..." \
-		"$hostkeys" /etc/ssh/ssh_host_mldsa44_ed25519_key -t mldsa44-ed25519
 }
 
 
