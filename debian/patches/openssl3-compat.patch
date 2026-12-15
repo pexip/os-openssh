@@ -21,7 +21,7 @@ This patch updates the OpenSSL compat layer.
 +		return PEM_write_bio_RSAPrivateKey(bp, EVP_PKEY_get0_RSA(x),
 +		    enc, kstr, klen, cb, u);
 +	}
-+#ifdef OPENSSL_HAS_ECC
++#ifndef OPENSSL_NO_EC
 +	else if (EVP_PKEY_base_id(x) == EVP_PKEY_EC) {
 +		return PEM_write_bio_ECPrivateKey(bp, EVP_PKEY_get0_EC_KEY(x),
 +		    enc, kstr, klen, cb, u);

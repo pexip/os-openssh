@@ -166,7 +166,7 @@ Implement FIPS support for OpenSSH.
  
  struct kexalg {
  	char *name;
-@@ -87,6 +88,39 @@ static const struct kexalg kexalgs[] = {
+@@ -87,6 +88,37 @@ static const struct kexalg kexalgs[] = {
  	{ NULL, 0, -1, -1, 0 },
  };
  
@@ -180,15 +180,13 @@ Implement FIPS support for OpenSSH.
 +#ifdef HAVE_EVP_SHA256
 +	{ KEX_DHGEX_SHA256, KEX_DH_GEX_SHA256, 0, SSH_DIGEST_SHA256, 0 },
 +#endif
-+#ifdef OPENSSL_HAS_ECC
++#ifndef OPENSSL_NO_EC
 +	{ KEX_ECDH_SHA2_NISTP256, KEX_ECDH_SHA2,
 +	    NID_X9_62_prime256v1, SSH_DIGEST_SHA256, 0 },
 +	{ KEX_ECDH_SHA2_NISTP384, KEX_ECDH_SHA2, NID_secp384r1,
 +	    SSH_DIGEST_SHA384, 0 },
-+# ifdef OPENSSL_HAS_NISTP521
 +	{ KEX_ECDH_SHA2_NISTP521, KEX_ECDH_SHA2, NID_secp521r1,
 +	    SSH_DIGEST_SHA512, 0 },
-+# endif
 +#endif
 +	{ NULL, 0, -1, -1, 0},
 +};
@@ -507,27 +505,25 @@ Implement FIPS support for OpenSSH.
  
  #include "openbsd-compat/openssl-compat.h"
  
-@@ -151,14 +152,56 @@ const struct sshkey_impl * const keyimpl
+@@ -151,14 +152,54 @@ const struct sshkey_impl * const keyimpl
  	NULL
  };
  
 +static const struct sshkey_impl * const keyimpls_fips140_2[] = {
 +#ifdef WITH_OPENSSL
-+# ifdef OPENSSL_HAS_ECC
++# ifndef OPENSSL_NO_EC
 +	&sshkey_ecdsa_nistp256_impl,
 +	&sshkey_ecdsa_nistp256_cert_impl,
 +	&sshkey_ecdsa_nistp384_impl,
 +	&sshkey_ecdsa_nistp384_cert_impl,
-+#  ifdef OPENSSL_HAS_NISTP521
 +	&sshkey_ecdsa_nistp521_impl,
 +	&sshkey_ecdsa_nistp521_cert_impl,
-+#  endif /* OPENSSL_HAS_NISTP521 */
 +#  ifdef ENABLE_SK
 +	&sshkey_ecdsa_sk_impl,
 +	&sshkey_ecdsa_sk_cert_impl,
 +	&sshkey_ecdsa_sk_webauthn_impl,
 +#  endif /* ENABLE_SK */
-+# endif /* OPENSSL_HAS_ECC */
++# endif /* OPENSSL_NO_EC */
 +# ifdef WITH_DSA
 +	&sshkey_dss_impl,
 +	&sshkey_dsa_cert_impl,
