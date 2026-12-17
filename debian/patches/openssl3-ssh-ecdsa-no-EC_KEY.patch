@@ -2,44 +2,9 @@ Replace use of old APIs which are deprecated in OpenSSL 3
 
 This patch updates EC key handling.
 
---- openssh.orig/ssh-ecdsa.c
-+++ openssh/ssh-ecdsa.c
-@@ -31,10 +31,12 @@
- 
- #include <sys/types.h>
- 
-+#include <openssl/asn1t.h>
- #include <openssl/bn.h>
- #include <openssl/ec.h>
- #include <openssl/ecdsa.h>
- #include <openssl/evp.h>
-+#include <openssl/x509.h>
- 
- #include <string.h>
- 
-@@ -43,6 +45,21 @@
- #define SSHKEY_INTERNAL
- #include "sshkey.h"
- 
-+typedef struct {
-+	int version;
-+	ASN1_OCTET_STRING *private;
-+	ASN1_BIT_STRING *public;
-+} ecobj;
-+
-+ASN1_SEQUENCE(ecobj) = {
-+	ASN1_EMBED(ecobj, version, INT32),
-+	ASN1_SIMPLE(ecobj, private, ASN1_OCTET_STRING),
-+	ASN1_EXP_OPT(ecobj, public, ASN1_BIT_STRING, 1)
-+} static_ASN1_SEQUENCE_END(ecobj)
-+DECLARE_ASN1_FUNCTIONS(ecobj)
-+DECLARE_ASN1_ENCODE_FUNCTIONS_name(ecobj, ecobj)
-+IMPLEMENT_ASN1_FUNCTIONS(ecobj)
-+
- int
- sshkey_ecdsa_fixup_group(EVP_PKEY *k)
- {
-@@ -52,14 +69,17 @@ sshkey_ecdsa_fixup_group(EVP_PKEY *k)
+--- a/ssh-ecdsa.c
++++ b/ssh-ecdsa.c
+@@ -52,14 +52,17 @@
  		NID_secp521r1,
  		-1
  	};
@@ -62,7 +27,7 @@ This patch updates EC key handling.
  		goto out;
  	/*
  	 * The group may be stored in a ASN.1 encoded private key in one of two
-@@ -85,14 +105,20 @@ sshkey_ecdsa_fixup_group(EVP_PKEY *k)
+@@ -85,14 +88,20 @@
  
  	/* Use the group with the NID attached */
  	EC_GROUP_set_asn1_flag(eg, OPENSSL_EC_NAMED_CURVE);
@@ -86,7 +51,7 @@ This patch updates EC key handling.
  	return nid;
  }
  
-@@ -123,7 +149,7 @@ ssh_ecdsa_equal(const struct sshkey *a,
+@@ -123,7 +132,7 @@
  {
  	if (a->pkey == NULL || b->pkey == NULL)
  		return 0;
@@ -95,7 +60,7 @@ This patch updates EC key handling.
  }
  
  static int
-@@ -146,16 +172,24 @@ static int
+@@ -146,16 +155,24 @@
  ssh_ecdsa_serialize_private(const struct sshkey *key, struct sshbuf *b,
      enum sshkey_serialize_rep opts)
  {
@@ -125,7 +90,7 @@ This patch updates EC key handling.
  }
  
  static int
-@@ -190,34 +224,29 @@ ssh_ecdsa_generate(struct sshkey *k, int
+@@ -190,34 +207,29 @@
  static int
  ssh_ecdsa_copy_public(const struct sshkey *from, struct sshkey *to)
  {
@@ -168,7 +133,7 @@ This patch updates EC key handling.
  	return ret;
  }
  
-@@ -228,8 +257,13 @@ ssh_ecdsa_deserialize_public(const char
+@@ -228,8 +240,13 @@
  	int r;
  	char *curve = NULL;
  	EVP_PKEY *pkey = NULL;
@@ -184,7 +149,7 @@ This patch updates EC key handling.
  
  	if ((key->ecdsa_nid = sshkey_ecdsa_nid_from_name(ktype)) == -1)
  		return SSH_ERR_INVALID_ARGUMENT;
-@@ -239,26 +273,41 @@ ssh_ecdsa_deserialize_public(const char
+@@ -239,26 +256,41 @@
  		r = SSH_ERR_EC_CURVE_MISMATCH;
  		goto out;
  	}
@@ -233,7 +198,7 @@ This patch updates EC key handling.
  		r = SSH_ERR_LIBCRYPTO_ERROR;
  		goto out;
  	}
-@@ -268,25 +317,97 @@ ssh_ecdsa_deserialize_public(const char
+@@ -268,13 +300,14 @@
  	/* success */
  	r = 0;
  #ifdef DEBUG_PK
@@ -253,121 +218,87 @@ This patch updates EC key handling.
  	EVP_PKEY_free(pkey);
  	free(curve);
  	return r;
- }
- 
- static int
-+ssh_ecdsa_make_pkcs8(const struct sshkey *key, const BIGNUM *priv,
-+    PKCS8_PRIV_KEY_INFO **ppkcs8)
-+{
-+	EC_GROUP *g = NULL;
-+	EC_POINT *p = NULL;
-+	ecobj *obj = NULL;
-+	u_char *privbuf = NULL, *pubbuf = NULL, *keybuf = NULL;
-+	int privlen = 0, keylen = 0;
-+	size_t publen = 0;
-+	PKCS8_PRIV_KEY_INFO *p8 = NULL;
-+	int r;
-+
-+	if ((g = EC_GROUP_new_by_curve_name(key->ecdsa_nid)) == NULL ||
-+	    (p = sshkey_ec_public_as_point(key->pkey, g)) == NULL ||
-+	    (publen = EC_POINT_point2oct(g, p, POINT_CONVERSION_UNCOMPRESSED,
-+	    NULL, 0, NULL)) == 0) {
-+		r = SSH_ERR_LIBCRYPTO_ERROR;
-+		goto out;
-+	}
-+	privlen = (EC_GROUP_order_bits(g) + 7) / 8;
-+	if ((privbuf = malloc(privlen)) == NULL ||
-+	    (pubbuf = malloc(publen)) == NULL ||
-+	    (p8 = PKCS8_PRIV_KEY_INFO_new()) == NULL ||
-+	    (obj = ecobj_new()) == NULL ||
-+	    (obj->public = ASN1_BIT_STRING_new()) == NULL) {
-+		r = SSH_ERR_ALLOC_FAIL;
-+		goto out;
-+	}
-+	if (BN_bn2binpad(priv, privbuf, privlen) != privlen ||
-+	    EC_POINT_point2oct(g, p, POINT_CONVERSION_UNCOMPRESSED, pubbuf,
-+	    publen, NULL) == 0) {
-+		r = SSH_ERR_LIBCRYPTO_ERROR;
-+		goto out;
-+	}
-+	obj->version = 1;
-+	ASN1_STRING_set0(obj->private, privbuf, privlen);
-+	obj->public->flags &= ~0x7;
-+	obj->public->flags |= ASN1_STRING_FLAG_BITS_LEFT;
-+	ASN1_STRING_set0(obj->public, pubbuf, publen);
-+	privbuf = NULL;
-+	pubbuf = NULL;
-+
-+	if ((keylen = i2d_ecobj(obj, &keybuf)) == 0) {
-+		r = SSH_ERR_LIBCRYPTO_ERROR;
-+		goto out;
-+	}
-+	if (PKCS8_pkey_set0(p8, OBJ_nid2obj(NID_X9_62_id_ecPublicKey), 0,
-+	    V_ASN1_OBJECT, OBJ_nid2obj(key->ecdsa_nid), keybuf, keylen) == 0) {
-+		r = SSH_ERR_LIBCRYPTO_ERROR;
-+		goto out;
-+	}
-+	keybuf = NULL;
-+
-+	*ppkcs8 = p8;
-+	p8 = NULL;
-+	/* success */
-+	r = 0;
-+out:
-+	freezero(keybuf, keylen);
-+	ecobj_free(obj);
-+	PKCS8_PRIV_KEY_INFO_free(p8);
-+	freezero(pubbuf, publen);
-+	freezero(privbuf, privlen);
-+	EC_POINT_free(p);
-+	EC_GROUP_free(g);
-+	return r;
-+}
-+
-+static int
- ssh_ecdsa_deserialize_private(const char *ktype, struct sshbuf *b,
+@@ -285,8 +318,13 @@
      struct sshkey *key)
  {
  	int r;
++	const char *curve_name = NULL;
  	BIGNUM *exponent = NULL;
 -	EC_KEY *ec = NULL;
 +	EC_GROUP *g = NULL;
-+	PKCS8_PRIV_KEY_INFO *p8 = NULL;
 +	EVP_PKEY *pkey = NULL;
++	EVP_PKEY_CTX *ctx = NULL;
++	OSSL_PARAM_BLD *bld = NULL;
++	OSSL_PARAM *params = NULL;
  
  	if (!sshkey_is_cert(key)) {
  		if ((r = ssh_ecdsa_deserialize_public(ktype, b, key)) != 0)
-@@ -294,26 +415,28 @@ ssh_ecdsa_deserialize_private(const char
+@@ -294,26 +332,65 @@
  	}
  	if ((r = sshbuf_get_bignum2(b, &exponent)) != 0)
  		goto out;
 -	if ((ec = EVP_PKEY_get1_EC_KEY(key->pkey)) == NULL) {
 +	if ((g = EC_GROUP_new_by_curve_name(key->ecdsa_nid)) == NULL) {
++		r = SSH_ERR_LIBCRYPTO_ERROR;
++		goto out;
++	}
++	if ((r = sshkey_ec_validate_private(g, exponent)) != 0)
++		goto out;
++
++	if ((bld = OSSL_PARAM_BLD_new()) == NULL) {
  		r = SSH_ERR_LIBCRYPTO_ERROR;
  		goto out;
  	}
 -	if (EC_KEY_set_private_key(ec, exponent) != 1) {
--		r = SSH_ERR_LIBCRYPTO_ERROR;
-+	if ((r = sshkey_ec_validate_private(g, exponent)) != 0)
- 		goto out;
--	}
--	if ((r = sshkey_ec_validate_private(EC_KEY_get0_group(ec),
--	    exponent)) != 0)
-+	if ((r = ssh_ecdsa_make_pkcs8(key, exponent, &p8)) != 0)
- 		goto out;
--	if (EVP_PKEY_set1_EC_KEY(key->pkey, ec) != 1) {
-+	if ((pkey = EVP_PKCS82PKEY(p8)) == NULL) {
++
++	if ((ctx = EVP_PKEY_CTX_new_from_name(NULL, "EC", NULL)) == NULL) {
  		r = SSH_ERR_LIBCRYPTO_ERROR;
  		goto out;
  	}
+-	if ((r = sshkey_ec_validate_private(EC_KEY_get0_group(ec),
+-	    exponent)) != 0)
++
++	if ((curve_name = OSSL_EC_curve_nid2name(key->ecdsa_nid)) == NULL) {
++		r = SSH_ERR_LIBCRYPTO_ERROR;
+ 		goto out;
+-	if (EVP_PKEY_set1_EC_KEY(key->pkey, ec) != 1) {
++	}
++
++	if (!OSSL_PARAM_BLD_push_utf8_string(bld, "group", curve_name, strlen(curve_name))) {
++		r = SSH_ERR_LIBCRYPTO_ERROR;
++		goto out;
++	}
++
++	if (!OSSL_PARAM_BLD_push_BN(bld, "priv", exponent)) {
++		r = SSH_ERR_LIBCRYPTO_ERROR;
++		goto out;
++	}
++
++	if ((params = OSSL_PARAM_BLD_to_param(bld)) == NULL) {
+ 		r = SSH_ERR_LIBCRYPTO_ERROR;
+ 		goto out;
+ 	}
++
++	if ((r = EVP_PKEY_fromdata_init(ctx)) <= 0) {
++		r = SSH_ERR_LIBCRYPTO_ERROR;
++		goto out;
++	}
++
++	if ((r = EVP_PKEY_fromdata(ctx, &pkey, EVP_PKEY_KEYPAIR, params)) <= 0) {
++		r = SSH_ERR_LIBCRYPTO_ERROR;
++		goto out;
++	}
++
 +	EVP_PKEY_free(key->pkey);
 +	key->pkey = pkey;
 +	pkey = NULL;
  	/* success */
  	r = 0;
   out:
++	OSSL_PARAM_BLD_free(bld);
++	OSSL_PARAM_free(params);
++	EVP_PKEY_CTX_free(ctx);
 +	EVP_PKEY_free(pkey);
-+	PKCS8_PRIV_KEY_INFO_free(p8);
  	BN_clear_free(exponent);
 -	EC_KEY_free(ec);
 +	EC_GROUP_free(g);

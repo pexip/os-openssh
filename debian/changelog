@@ -1,3 +1,9 @@
+openssh (1:10.6p2-1~bpo13+1+pexip26u1) pexip-trixie; urgency=medium
+
+  * Modify OpenSSL 3 patch for OpenSSL 4 compatibility.
+
+ -- Mark Hymers <mark.hymers@pexip.com>  Thu, 17 Dec 2026 14:34:42 +0000
+
 openssh (1:10.6p2-1~bpo13+1+pexip25u4) pexip-trixie; urgency=medium
 
   * d/p: fix removal of OPENSSL_HAS_ECC and OPENSSL_HAS_NISTP521
